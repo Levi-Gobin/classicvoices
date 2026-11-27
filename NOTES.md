@@ -2844,3 +2844,20 @@ there, and 0.4.0's still load (ABI 1), so an update kept the old, slower code
   Xcode doesn't see a changed profile file: after train.sh, delete the EngineCode intermediates (or build clean)
   for local builds; CI builds clean.
 
+
+## NEON VSUB.F32 decoded; Mach-O bind opcodes (2026-11-27, found by the SiriTTS Port session)
+
+- exec_neon_dp tested VADD/VSUB/VMUL.F32 with `(hw1 & 0xEFA0) == 0xEF00`, which
+  requires bit 5 (op, the bit that selects VSUB) to be 0, so every NEON
+  `vsub.f32` was UNDEF. Mask now 0xEF80. The engines contain some (iOS 10
+  TTSSpeechBundle 19, 7.1.2 voiced 1, iOS 6 voiced 1), evidently never reached
+  by our voices (outputs were bit-identical and nothing ever hit vx_undef);
+  the iOS 10 Gryphon back end does reach them. Checked directly: vsub/vadd/vmul
+  .f32 on d registers give the right lanes. tests/vfp_diff.py segfaults before
+  testing anything (with or without this change; the harness predates later
+  Core changes) and counts unsupported encodings apart from mismatches, which
+  is how the earlier "954 encodings match" missed this.
+- Not changed: load_macho binds only the symbol-pointer sections. Imported
+  C++ virtuals in vtables are bound through LC_DYLD_INFO bind opcodes (ULEB
+  offsets may be negative, 64-bit two's complement); the SiriTTS Port copy of
+  core/ added that pass. Our engines haven't needed it.

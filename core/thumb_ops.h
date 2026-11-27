@@ -706,7 +706,7 @@ static inline void exec_neon_dp(Core *c, uint32_t hw1, uint32_t hw2, uint32_t pc
         if (Q) c->d[(vd + 1) & 31] = a1;
         return;
     }
-    if ((hw1 & 0xEFA0) == 0xEF00 && (hw2 & 0x0F00) == 0x0D00 && !(hw1 & 0x10)) {  // VADD/VSUB/VMUL .F32
+    if ((hw1 & 0xEF80) == 0xEF00 && (hw2 & 0x0F00) == 0x0D00 && !(hw1 & 0x10)) {  // VADD/VSUB/VMUL .F32
         unsigned N = (hw2 >> 7) & 1, M = (hw2 >> 5) & 1, U = (hw1 >> 12) & 1, op = (hw1 >> 5) & 1, b4 = (hw2 >> 4) & 1;
         unsigned vn = (N << 4) | (hw1 & 15), vm = (M << 4) | (hw2 & 15);
         int kind = !U && !b4 ? (op ? 1 : 0) : (U && b4 && !op ? 2 : -1);  // 0 add, 1 sub, 2 mul
