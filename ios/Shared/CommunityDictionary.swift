@@ -545,7 +545,7 @@ final class CommunityDictionary: @unchecked Sendable {
             while ws > 0 && word(ws - 1) { ws -= 1 }
             while we < original.length && word(we) { we += 1 }
             let w = original.substring(with: NSRange(location: ws, length: we - ws))
-            let usable = ph.hasPrefix("\u{1b}\\toi=lhp\\") && w.utf8.count < 64 && !w.contains("|") && !w.contains("\\")
+            let usable = (ph.hasPrefix("\u{1b}\\toi=lhp\\") || ph.hasPrefix("\u{1b}/+")) && w.utf8.count < 64 && !w.contains("|") && !w.contains("\\")
             // letters right before the span: the word's start ("d" + "ecompile"); they go into a command telling
             // the engine the whole word, to say them as it would at its start (cv_dict.c, core/vxstream.c)
             var pre = ""

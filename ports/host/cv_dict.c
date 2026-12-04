@@ -720,10 +720,10 @@ char *cv_dict_speech_text_mapped(const CvDict *d, const CvRules *rules, const ch
                 // Letters right before the span: the word's start (a regular expression's \1, "d" + "ecompile").
                 // The engine would say them as a word of their own ("dee"), so it's told the whole word and those
                 // letters (ESC\cvpp=decompile|d\), to say them as it would at the start of it (core/vxstream.c
-                // spliced_prefix). Only for L&H+ phoneme input.
+                // spliced_prefix). Only for L&H+ phoneme input (ESC\toi=lhp\, or iOS 4's ESC/+).
                 size_t pre = 0;
                 while (pre < o.n && word_byte((unsigned char)o.s[o.n - 1 - pre])) pre++;
-                if (pre && pre < 48 && !strncmp(ph, kPhonIn[0], strlen(kPhonIn[0]))) {
+                if (pre && pre < 48 && (!strncmp(ph, kPhonIn[0], strlen(kPhonIn[0])) || !strncmp(ph, kPhonIn[1], strlen(kPhonIn[1])))) {
                     size_t src = (size_t)map[at];
                     size_t ws = src, we = src;
                     while (ws > 0 && word_byte((unsigned char)text[ws - 1])) ws--;
@@ -745,10 +745,11 @@ char *cv_dict_speech_text_mapped(const CvDict *d, const CvRules *rules, const ch
                 }
                 // Letters right after the span: the word's rest (a regular expression's \1, "boost" + "ed"). The
                 // engine reads letters after phonemes as a word of their own, so it's told the whole word, to say
-                // the rest as it would in it (core/vxstream.c spliced_suffix). Only for L&H+ phoneme input.
+                // the rest as it would in it (core/vxstream.c spliced_suffix). Only for L&H+ phoneme input
+                // (ESC\toi=lhp\, or iOS 4's ESC/+).
                 size_t rl = 0;
                 while (s[rl] && word_byte(s[rl]) && span_at(d, s + rl) < 0) rl++;
-                if (rl && !strncmp(ph, kPhonIn[0], strlen(kPhonIn[0]))) {
+                if (rl && (!strncmp(ph, kPhonIn[0], strlen(kPhonIn[0])) || !strncmp(ph, kPhonIn[1], strlen(kPhonIn[1])))) {
                     size_t src = (size_t)map[at];
                     size_t ws = src, we = src;
                     while (ws > 0 && word_byte((unsigned char)text[ws - 1])) ws--;

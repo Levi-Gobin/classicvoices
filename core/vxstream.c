@@ -1006,6 +1006,14 @@ static int plain_phonemes(EngineSlot *e, Vx *vx, const char *text, char *out, si
     return 1;
 }
 
+// Phonetic input starting at p: the switch's length, and the switch back to text (ESC\toi=lhp\ ... ESC\toi=orth\;
+// iOS 4: ESC/+ ... ESC/+). 0 if there's none.
+static size_t phonetic_in(const char *p, const char **out) {
+    if (!strncmp(p, "\x1b\\toi=lhp\\", 10)) { *out = "\x1b\\toi=orth\\"; return 10; }
+    if (!strncmp(p, "\x1b/+", 3)) { *out = "\x1b/+"; return 3; }
+    return 0;
+}
+
 // How this voice ends `word` past its first `stem` bytes, in L&H+ ("boosted", 5 -> "I d"): its phonemes for the
 // whole word less as many as it says for the stem alone. NULL if that can't be told, "" if the ending
 // is silent (rewrit|e). (A community dictionary's
@@ -1195,7 +1203,8 @@ static int speak_segmented(VxStream *s, Vx *vx, const char *primary_key, const c
     // a character spelled among other words: said inline (spelled_lhp); not on iOS 3 and 4 (no ESC\toi=lhp\),
     // nor where pitch changes go to a compact fallback (it would spell it in its own way)
     static const char kSpellOn[] = "\x1b\\tn=spell\\", kSpellOff[] = "\x1b\\tn=normal\\";
-    static const char kSplice[] = "\x1b\\cvsp=", kLhpIn[] = "\x1b\\toi=lhp\\", kLhpOut[] = "\x1b\\toi=orth\\";
+    static const char kSplice[] = "\x1b\\cvsp=";
+    const char *pout = NULL;  // the switch back to text after phonetic input (phonetic_in)
     static const char kPrefix[] = "\x1b\\cvpp=";
     // a word's start as this voice says it (ESC\cvpp=), waiting for the phonemes it goes in front of
     const char *pending_pre = NULL;
@@ -1331,15 +1340,16 @@ static int speak_segmented(VxStream *s, Vx *vx, const char *primary_key, const c
             int starts = pl < strlen(word);
             for (size_t i = 0; starts && i < pl; i++) starts = tolower((unsigned char)word[i]) == tolower((unsigned char)letters[i]);
             const char *pre = starts &&
-                (!strncmp(p, kLhpIn, sizeof kLhpIn - 1) || !strncmp(p, kSplice, sizeof kSplice - 1))
+                (phonetic_in(p, &pout) || !strncmp(p, kSplice, sizeof kSplice - 1))
                 ? spliced_prefix(s, vx, word, pl) : NULL;
             if (pre) { pending_pre = pre; pending_at = (size_t)(at - text); }
             else SEG_PUT(letters, pl, at - text);
             continue;
         }
-        if (pending_pre && !strncmp(p, kLhpIn, sizeof kLhpIn - 1)) {
-            SEG_PUT(kLhpIn, sizeof kLhpIn - 1, pending_at);
-            p += sizeof kLhpIn - 1;
+        size_t pin;
+        if (pending_pre && (pin = phonetic_in(p, &pout))) {
+            SEG_PUT(p, pin, pending_at);
+            p += pin;
             PUT_PENDING_PREFIX(p);
             continue;
         }
@@ -1353,9 +1363,10 @@ static int speak_segmented(VxStream *s, Vx *vx, const char *primary_key, const c
             char word[64];
             snprintf(word, sizeof word, "%.*s", (int)(bar - w), w);
             size_t stem = (size_t)atoi(bar + 1), wl = strlen(word);
-            const char *x = p + sizeof kLhpIn - 1, *xe = strncmp(p, kLhpIn, sizeof kLhpIn - 1) ? NULL : strstr(x, kLhpOut);
+            size_t in_len = phonetic_in(p, &pout);
+            const char *in_at = p, *x = p + in_len, *xe = in_len ? strstr(x, pout) : NULL;
             if (!xe || stem >= wl) continue;
-            const char *rest = xe + sizeof kLhpOut - 1;
+            const char *rest = xe + strlen(pout);
             size_t rl = wl - stem;
             int same = 1;
             for (size_t i = 0; i < rl && same; i++)
@@ -1367,19 +1378,19 @@ static int speak_segmented(VxStream *s, Vx *vx, const char *primary_key, const c
             for (int i = 0; i < MAX_ENGINES; i++) if (s->engines[i].vx == vx) slot = &s->engines[i];
             // a silent ending: the phonemes as written, the letters left out
             char *joined = !*suffix ? strndup(x, (size_t)(xe - x)) : slot ? spliced_word(slot, x, (size_t)(xe - x), suffix) : NULL;
-            SEG_PUT(kLhpIn, sizeof kLhpIn - 1, pending_pre ? pending_at : (size_t)(p - text));
+            SEG_PUT(in_at, in_len, pending_pre ? pending_at : (size_t)(p - text));
             PUT_PENDING_PREFIX(joined ? joined : x);
             if (joined) {
                 SEG_PUT(joined, strlen(joined), x - text);
                 // the engine's word ends at the switch back to text: there, the word's end (a word event spans
                 // the whole word)
-                SEG_PUT(kLhpOut, sizeof kLhpOut - 1, rest + rl - text);
+                SEG_PUT(pout, strlen(pout), rest + rl - text);
                 free(joined);
             } else {
                 SEG_PUT(x, xe - x, x - text);
                 SEG_PUT(" ", 1, rest - text);
                 SEG_PUT(suffix, strlen(suffix), rest - text);
-                SEG_PUT(kLhpOut, sizeof kLhpOut - 1, rest - text);
+                SEG_PUT(pout, strlen(pout), rest - text);
             }
             p = rest + rl;
             continue;

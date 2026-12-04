@@ -2861,3 +2861,17 @@ there, and 0.4.0's still load (ABI 1), so an update kept the old, slower code
   C++ virtuals in vtables are bound through LC_DYLD_INFO bind opcodes (ULEB
   offsets may be negative, 64-bit two's complement); the SiriTTS Port copy of
   core/ added that pass. Our engines haven't needed it.
+
+## "boosted" on iOS 3: the length mark; splicing on iOS 4 (2026-12-04)
+
+- Levi: Nico's `\bboost(e[dr]s?|ing)\b` -> `~~"bust~~\1` said "bsted" on iOS 3 Samantha. vxphonemes writes an
+  English `u` as `u:` where the inventory has no `u:` (iOS 6 reads a syllable-final `u` as in "book"), but the
+  iOS 3, 4 and 5 engines don't take the length mark: `u:`, `i:`, `A:` ... leave out the whole vowel (voiced
+  frames: 'bu:.st 2 against 'bu.st 12). They read `'bu.stId` as they read "boosted" themselves (F1 398 vs 389 Hz
+  on iOS 3, iOS 5 the same), so the mark is now only written for other engines (vx_phoneme_text: not ios3*,
+  ios4*, ios5*). Also fixed by it: "schoology", "foobar", "kahoot" (Nico's entries) on iOS 3 and 5.
+- iOS 4 never spliced: its phonetic input is ESC/+ ... ESC/+, and cv_dict.c / CommunityDictionary.swift
+  emitted ESC\cvsp= and ESC\cvpp= only before ESC\toi=lhp\, and vxstream.c only took them there, so the rest
+  went in as a word of its own ('bust + "ed"). All three take ESC/+ now (vxstream.c phonetic_in); iOS 4 says
+  the same phonemes as iOS 3 ("boosted", "sensors", "rewriting", "denoising", "decompile").
+- Nico's en.dic over 10 lines, old and new builds: iOS 6 byte-identical on all.

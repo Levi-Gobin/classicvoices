@@ -826,7 +826,7 @@ static void put_spelling(Str *o, const Spelling *s) {
     for (int j = 0; j < s->n; j++) str_puts(o, s->s[j]);
 }
 
-static char *convert(const Token *t, int n, const Inventory *inv, const char *lang) {
+static char *convert(const Token *t, int n, const Inventory *inv, const char *lang, int length_mark) {
     int english = lang_is(lang, "en"), danish = lang_is(lang, "da");
     Str o = {0};
     str_puts(&o, "");
@@ -889,8 +889,10 @@ static char *convert(const Token *t, int n, const Inventory *inv, const char *la
                 put_spelling(&o, s);
                 got = 1;
                 // English voices read a syllabified "bu." or "bus." with the u of "book" (iOS 6 Samantha); with
-                // its length marked it stays as written, and the mark changes nothing else (timing, pitch)
-                if (english && s->n == 1 && !strcmp(s->s[0], "u") && !inv_has(inv, "u:")) str_puts(&o, ":");
+                // its length marked it stays as written, and the mark changes nothing else (timing, pitch). The
+                // iOS 3-5 engines don't take the mark: they leave out the whole vowel ("boosted" as "bsted"), and
+                // read "bu." as they read "boost" themselves
+                if (english && length_mark && s->n == 1 && !strcmp(s->s[0], "u") && !inv_has(inv, "u:")) str_puts(&o, ":");
             }
             free(l.v);
         }
@@ -944,7 +946,7 @@ static char *apple(const char *ipa, const AppleMap *m, const Inventory *inv) {
     return o.s;
 }
 
-static char *to_lhp(const char *ipa, const Inventory *inv, const AppleMap *m, const char *lang) {
+static char *to_lhp(const char *ipa, const Inventory *inv, const AppleMap *m, const char *lang, int length_mark) {
     uint32_t cp[512];
     size_t n = decode(ipa, cp, 512);
     int tones = 0;
@@ -954,7 +956,7 @@ static char *to_lhp(const char *ipa, const Inventory *inv, const AppleMap *m, co
     Token t[512], syl[768];
     int nt = tokens(cp, n, t, 512);
     if (nt > 0) nt = syllabify(t, nt, syl, 768, inv, lang);
-    if (nt > 0) r = convert(syl, nt, inv, lang);
+    if (nt > 0) r = convert(syl, nt, inv, lang, length_mark);
     if (!r && m) r = apple(ipa, m, inv);
     return r;
 }
@@ -1077,7 +1079,9 @@ char *vx_phoneme_text(const char *voices_root, const char *asset_root, const cha
     voice_dir(voices_root, asset_root, voice_key, dir, sizeof dir);
     const Inventory *inv = inventory(dir);
     if (!inv) return NULL;
-    char *lhp = to_lhp(ipa, inv, apple_map(voices_root, language), language);
+    // a length mark (u:) silences the vowel on the iOS 3, 4 and 5 engines (also iOS 5's enhanced voices, "ios5e/")
+    int length_mark = strncmp(voice_key, "ios3", 4) && strncmp(voice_key, "ios4", 4) && strncmp(voice_key, "ios5", 4);
+    char *lhp = to_lhp(ipa, inv, apple_map(voices_root, language), language, length_mark);
     if (!lhp) return NULL;
     size_t n = strlen(lhp) + 32;
     char *o = malloc(n);
