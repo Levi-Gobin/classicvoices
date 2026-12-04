@@ -2886,3 +2886,11 @@ there, and 0.4.0's still load (ABI 1), so an update kept the old, slower code
   (tn=spell) 17, and ours ('p{i) 14 - so spelled letters match the engine. Since bbf6621 a written ʰ is left
   out, so unstressed IPA (MathCAT?) loses aspiration. Not yet: "capital a" stress; Convert to Phonemes with a
   US voice for r-coloured vowels.
+- Spelled letters (Nico, 2026-12-04): Nico was right, the weak p was ours. (My first "engine" measurement had gone
+  through cvsay -e, which still converts spelled letters; vxcli is the raw engine.) Raw engine, "alt + " and a
+  spelled p/k/t: 54/70/67 ms to the vowel; ours 14/36/25. The engine reports a spelled p as `p{`, which written
+  back is the unaspirated p ('p{i 20 ms, 'pi 55). spelled_lhp now writes p{ t{ k{ as p t k: 57/69/70 ms.
+- "capital A" was one phoneme word with one stress ('k@.p$.r6l%).e&I). The engine reports no pause between
+  the words, so spelled_lhp spells the small letter too and starts a new word where its sounds begin, each word
+  stressed: 'k@.p$.r6l%) 'e&I (iOS 5 and 6; A-Z).
+- spliced_word's English long u (a u in a spliced ending written u:) is off for iOS 3-5 as well.

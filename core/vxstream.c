@@ -964,19 +964,58 @@ static const char *spelled_lhp(VxStream *s, Vx *vx, const char *ch, size_t len) 
     vx_set_phoneme_callback(vx, collect_phoneme, &l);
     int rc = vx_speak_utf8(vx, text, discard_pcm, NULL);
     vx_set_phoneme_callback(vx, NULL, NULL);
+    // A capital: the voice says "capital" and the letter. Where the small letter's sounds start, a new word
+    // (said as one, "capital A" had one stress, on "cap"; Nico)
+    int split = -1;
+    if (!rc && len == 1 && ch[0] >= 'A' && ch[0] <= 'Z') {
+        PhonemeList sm = {{0}, 0};
+        snprintf(text, sizeof text, "\x1b\\tn=spell\\%c", ch[0] - 'A' + 'a');
+        vx_set_phoneme_callback(vx, collect_phoneme, &sm);
+        int rc2 = vx_speak_utf8(vx, text, discard_pcm, NULL);
+        vx_set_phoneme_callback(vx, NULL, NULL);
+        int a = l.n, b = sm.n;  // compare from the end, silences left out
+        while (!rc2 && b > 0) {
+            while (a > 0 && e->sym[l.code[a - 1] & 255] && (!strcmp(e->sym[l.code[a - 1] & 255], "#") || !strcmp(e->sym[l.code[a - 1] & 255], "_"))) a--;
+            while (b > 0 && e->sym[sm.code[b - 1] & 255] && (!strcmp(e->sym[sm.code[b - 1] & 255], "#") || !strcmp(e->sym[sm.code[b - 1] & 255], "_"))) b--;
+            if (!b) break;
+            if (!a || (l.code[a - 1] & 255) != (sm.code[b - 1] & 255)) { a = -1; break; }
+            a--; b--;
+        }
+        if (!rc2 && a > 0 && b == 0) split = a;
+    }
     char lhp[256] = "'";
     size_t o = 1;
-    int said = 0, ok = !rc;
+    int said = 0, ok = !rc, gap = 0;
     for (int i = 0; i < l.n && ok; i++) {
         const char *y = e->sym[l.code[i] & 255];
         if (!y) { ok = 0; break; }
-        if (!strcmp(y, "#") || !strcmp(y, "_")) continue;   // silence
-        o += (size_t)snprintf(lhp + o, sizeof lhp - o, "%s%s", said ? " " : "", y);
+        if (i == split) gap = said;
+        if (!strcmp(y, "#") || !strcmp(y, "_")) { gap = gap || said; continue; }   // silence
+        // p{ t{ k{ as reported, written back, are said unaspirated ("alt + p": 14 ms to the vowel against the
+        // engine's own spelling's 54; Nico): the plain p t k, which a stressed syllable aspirates
+        int unasp = strchr("ptk", y[0]) && y[1] == '{' && !y[2];
+        o += (size_t)snprintf(lhp + o, sizeof lhp - o, "%s%.*s", gap ? "\t" : said ? " " : "", unasp ? 1 : (int)strlen(y), y);
         said = 1;
+        gap = 0;
         if (o >= sizeof lhp - 1) ok = 0;
     }
     snprintf(e->spelled[e->nspelled].ch, sizeof e->spelled[0].ch, "%.*s", (int)len, ch);
-    char *joined = ok && said ? spliced_word(e, "'", 1, lhp + 1) : NULL;  // the symbols after the stress mark
+    // each word its own, stressed ("capital A" as one word had one stress, on "cap"; Nico)
+    char *joined = NULL;
+    if (ok && said) {
+        joined = calloc(1, 640);
+        for (char *w = lhp + 1, *next; w && joined; w = next) {  // the symbols after the stress mark
+            next = strchr(w, '\t');
+            if (next) *next++ = 0;
+            char *one = spliced_word(e, "'", 1, w);
+            if (one && strlen(joined) + strlen(one) + 2 < 640) {
+                if (*joined) strcat(joined, " ");
+                strcat(joined, one);
+            } else { free(joined); joined = NULL; }
+            free(one);
+        }
+    }
+    if (!joined && ok && said) for (char *c = lhp; *c; c++) if (*c == '\t') *c = ' ';
     e->spelled[e->nspelled].lhp = joined ? joined : ok && said ? strdup(lhp) : NULL;   // (NULL: spell it as before)
     return e->spelled[e->nspelled++].lhp;
 }
@@ -1120,7 +1159,8 @@ static char *spliced_word(EngineSlot *e, const char *start, size_t len, const ch
         while (*r == ' ') r++;
     }
     // English voices: vxphonemes marks u's length (Samantha would read a syllabified "bu." as in "book")
-    int long_u = strstr(e->ldir, "/en-") != NULL || strstr(e->key, "/en-") != NULL;
+    int long_u = (strstr(e->ldir, "/en-") != NULL || strstr(e->key, "/en-") != NULL) &&
+                 strncmp(e->key, "ios3", 4) && strncmp(e->key, "ios4", 4) && strncmp(e->key, "ios5", 4);  // (they drop a u:)
     for (size_t i = 0; i + 1 < len && !long_u; i++) long_u = start[i] == 'u' && start[i + 1] == ':';
     int from = 0;  // the start's last vowel
     for (int i = 0; i < start_n; i++) if (lhp_vowel(tok[i])) from = i;
