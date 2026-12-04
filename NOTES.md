@@ -2875,3 +2875,14 @@ there, and 0.4.0's still load (ABI 1), so an update kept the old, slower code
   went in as a word of its own ('bust + "ed"). All three take ESC/+ now (vxstream.c phonetic_in); iOS 4 says
   the same phonemes as iOS 3 ("boosted", "sensors", "rewriting", "denoising", "decompile").
 - Nico's en.dic over 10 lines, old and new builds: iOS 6 byte-identical on all.
+- "propelled" (Nico, 2026-12-04): `\bpropell(ed|ing|ers?)` -> `~~pr@"pEl~~\1` said "propel-led": the voice says
+  the stem "propell" alone as p r Q p l= (5 sounds) but "propelled" as p r Q p @ l d (7), so the ending by count
+  was "l d". An ending that starts with the consonant the phonemes end with now drops it (vxstream.c, at the
+  splice): pR+$.'pEld, 'pE.lInK, 'pE.lE0z on iOS 3, 4 and 6. Nothing else in the 11-line set changed.
+- Mac app: NSAutomaticQuoteSubstitutionEnabled / NSAutomaticDashSubstitutionEnabled off in the app's own
+  defaults (ClassicVoicesApp.init), for the dictionary fields (Nico).
+- Open (Nico, 2026-12-04), measured on iOS 6 Samantha, p's voice onset after "alt +": plain text "p" 57 ms
+  (aspirated); IPA with stress (ˈpiː) 57; IPA without stress (piː, -> lhp "pi") 39; the engine's own spelling
+  (tn=spell) 17, and ours ('p{i) 14 - so spelled letters match the engine. Since bbf6621 a written ʰ is left
+  out, so unstressed IPA (MathCAT?) loses aspiration. Not yet: "capital a" stress; Convert to Phonemes with a
+  US voice for r-coloured vowels.

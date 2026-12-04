@@ -1374,6 +1374,15 @@ static int speak_segmented(VxStream *s, Vx *vx, const char *primary_key, const c
             if (!same) continue;
             const char *suffix = spliced_suffix(s, vx, word, stem);
             if (!suffix) continue;
+            // The ending starts with the consonant the phonemes end with: once ("propell" + "ed": the voice says
+            // "propell" alone as p r Q p l=, one sound fewer than in "propelled", so its ending came out "l d")
+            {
+                size_t fl = strcspn(suffix, " ");
+                const char *xend = xe;
+                while (xend > x && strchr("'.\"%", xend[-1])) xend--;
+                if (fl && fl <= (size_t)(xend - x) && !lhp_vowel(suffix) && !memcmp(xend - fl, suffix, fl))
+                    suffix += fl + (suffix[fl] == ' ');
+            }
             EngineSlot *slot = NULL;
             for (int i = 0; i < MAX_ENGINES; i++) if (s->engines[i].vx == vx) slot = &s->engines[i];
             // a silent ending: the phonemes as written, the letters left out

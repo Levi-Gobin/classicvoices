@@ -10,6 +10,13 @@ struct ClassicVoicesApp: App {
     #endif
 
     init() {
+        #if os(macOS)
+        // Dictionary patterns and replacements are typed as they are: no curly quotes or dashes (a " in X-SAMPA is
+        // a stress mark; a regular expression's quotes and -- are literal). The app's own setting, read by every
+        // text field's editor; System Settings' choice stays for other apps.
+        UserDefaults.standard.set(false, forKey: "NSAutomaticQuoteSubstitutionEnabled")
+        UserDefaults.standard.set(false, forKey: "NSAutomaticDashSubstitutionEnabled")
+        #endif
         // `-printdicts`: the person's own dictionary entries (Dictionaries/Mine), printed, then quits (the App Group
         // folder is the app's to read, not the shell's).
         if CommandLine.arguments.contains("-printdicts") {
