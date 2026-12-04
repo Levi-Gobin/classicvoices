@@ -946,9 +946,61 @@ static char *apple(const char *ipa, const AppleMap *m, const Inventory *inv) {
     return o.s;
 }
 
+// English r after a vowel (Nico's convention, 2026-12-04): dictionaries write it as Convert to Phonemes does, the
+// British vowel and an r (peer pɪəɹ, pear pɛəɹ, poor pʊəɹ, upper ʌpəɹ, par pɑɹ). A US voice says ɪəɹ ɛəɹ ʊəɹ as
+// two vowels (pI3`): they become its own iɹ ɛɹ ʊɹ, and an əɹ not before a vowel its ɝ. A British, Australian or
+// South African voice drops an r between a vowel and a consonant (iOS 6 Daniel does so himself; iOS 3/4 Serena and
+// Tessa said "farther" with it; at a word's end each voice decides), and says ɝ ɚ without one (bird).
+static int region_is(const char *lang, const char *r) {
+    return lang_is(lang, "en") && (lang[2] == '-' || lang[2] == '_') && (lang[3] | 0x20) == (r[0] | 0x20) &&
+           (lang[4] | 0x20) == (r[1] | 0x20) && !lang[5];
+}
+static int cp_vowel(uint32_t c) { int b = base_index(c); return b >= 0 && kBase[b].vowel; }
+static int cp_r(uint32_t c) { return c == 0x279 || c == 'r' || c == 0x27B; }
+static int cp_skip(uint32_t c) { return c == 0x2D0 || c == 0x2D1 || (c >= 0x300 && c <= 0x36F); }  // ː ˑ diacritics
+static void english_r(uint32_t *cp, size_t *np, const char *lang) {
+    int us = region_is(lang, "us") || region_is(lang, "ca");
+    int drop = region_is(lang, "gb") || region_is(lang, "au") || region_is(lang, "za") || region_is(lang, "nz");
+    if (!us && !drop) return;
+    size_t n = *np;
+    for (size_t k = 0; drop && k < n; k++)  // ɝ ɚ are written with an r (E0 R+): their plain vowels, ɜ ə
+        if (cp[k] == 0x25D || cp[k] == 0x25A) cp[k] = cp[k] == 0x25D ? 0x25C : 0x259;
+    for (size_t k = 0; k < n; k++) {
+        if (!cp_r(cp[k])) continue;
+        size_t p = k;  // the sound before
+        while (p > 0 && cp_skip(cp[p - 1])) p--;
+        if (!p || !cp_vowel(cp[p - 1])) continue;
+        size_t q = k + 1;  // the next sound, past stress, syllable and word marks
+        while (q < n && (cp_skip(cp[q]) || cp[q] == 0x2C8 || cp[q] == 0x2CC || cp[q] == '\'' || cp[q] == '.' ||
+                         is_boundary(cp[q]))) q++;
+        int before_vowel = q < n && cp_vowel(cp[q]);
+        if (drop) {  // only before a consonant of the word: at its end the voice decides (wire waI@, far away fAr@weI)
+            int consonant = q < n && !before_vowel && base_index(cp[q]) >= 0;
+            for (size_t i = k + 1; consonant && i < q; i++) if (is_boundary(cp[i])) consonant = 0;
+            if (consonant) { memmove(cp + k, cp + k + 1, (n - k - 1) * sizeof *cp); n--; k--; }
+            continue;
+        }
+        if (p != k || cp[k - 1] != 0x259) continue;  // ə right before the r
+        uint32_t v = k >= 2 ? cp[k - 2] : 0;
+        int diphthong = k >= 3 && cp_vowel(cp[k - 3]);  // aɪəɹ (fire), aʊəɹ (hour): as written
+        if (diphthong) continue;
+        if (v == 0x26A || v == 0x25B || v == 'e' || v == 0x28A) {  // ɪə ɛə eə ʊə: the ə goes
+            if (v == 0x26A) cp[k - 2] = 'i';
+            memmove(cp + k - 1, cp + k, (n - k) * sizeof *cp);
+            n--; k--;
+        } else if (!before_vowel && !cp_vowel(v)) {  // əɹ -> ɝ
+            cp[k - 1] = 0x25D;
+            memmove(cp + k, cp + k + 1, (n - k - 1) * sizeof *cp);
+            n--; k--;
+        }
+    }
+    *np = n;
+}
+
 static char *to_lhp(const char *ipa, const Inventory *inv, const AppleMap *m, const char *lang, int length_mark) {
     uint32_t cp[512];
     size_t n = decode(ipa, cp, 512);
+    english_r(cp, &n, lang);
     int tones = 0;
     for (size_t i = 0; i < n; i++) tones |= is_tone(cp[i]);
     char *r = NULL;

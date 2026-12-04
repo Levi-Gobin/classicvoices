@@ -2637,6 +2637,23 @@ there, and 0.4.0's still load (ABI 1), so an update kept the old, slower code
   Amelie t before y as ts, Xander G as x); Brazilian Portuguese doesn't (t before i stays t), so it's left out.
   A voice without ɒ (Samantha) now says Q as A, not O ("lot" was "lawt"). Insert Phoneme's Hear: a period
   before the example word, and a consonant between two a's with the second stressed.
+- r-coloured vowels (Nico, 2026-12-04: "conversion to phonemes ... should use a US voice to determine r-colored
+  vowels, as in par, pear, peer, pour, poor, pure, pur, and upper"). A British voice converts par as pA, peer as
+  pI@, poor = pour as pO; written back as a US voice converts them (pir, pEr), Daniel says them as pi, pE (no
+  r, US vowel), so the US forms can't be the convention. Convert writes the British vowel and an r: pAr, pE@r,
+  pI@r, pOr, pU@r, pjU@r, p3`, Vp@r, fArD@r, faI@r, aU@r. The US voice says where an r follows a vowel (not
+  before another vowel: carry, here is, hurry stay as each voice has them), and an E i I U u before it becomes
+  E@ I@ I@ U@ U@ (poor U@, from the US voice's U); a US 3` against a British @ is @r (upper). en-GB/AU/ZA/NZ take
+  en-US as their reference (kDialect); en-US already takes en-GB. Saying it (vxphonemes.c english_r): a US voice
+  turns ɪəɹ ɛəɹ ʊəɹ into iɹ ɛɹ ʊɹ and əɹ not before a vowel into ɝ (it said pI3`, two vowels), except after a
+  diphthong (faI@r, aU@r: as written); a British/Australian/South African voice drops an r between a vowel and
+  a consonant (iOS 3/4 Serena, iOS 4 GB and Tessa said it: "farther" as far-ther, "bird" b3`rd) and says ɝ ɚ as
+  ɜ ə (kBase writes them E0 R+). A word-final r is left to the voice: iOS 6 Daniel says "wire" written waIr as
+  waI@ and links r before a vowel (far away fAr@weI). Checked by round trip (-P engine text, said back, -W) on
+  iOS 3-6 Samantha, Serena, Daniel, Karen, Tessa, Moira: each says the 20 test words exactly as it converts the
+  plain word itself, except British "poor", now pU@ (Daniel merges it with pour, pO; the written form can't tell
+  poor from tour). Moira (rhotic, converts as pI@r herself) is unchanged. Nico's en.dic: the US voices and iOS 6
+  Daniel say all 146 test lines bit-identically; iOS 3 Serena drops r before consonants (sharepoint, forcefield...).
 - Stale dictionary after an edit (Nico, 2026-11-23): cv_dict knew a set of files by path, size and mtime in
   seconds, so an edit that kept the length within the same second (or anywhere the time isn't reliable) read
   the old copy. Files up to SYNC_BYTES now add an FNV-1a hash of their contents to the key (microseconds). The

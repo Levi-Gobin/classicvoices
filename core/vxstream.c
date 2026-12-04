@@ -1882,6 +1882,8 @@ static const struct { const char *lang, *ref, *from, *to; } kDialect[] = {
     {"fr-CA", "fr-FR", "I", "i"}, {"fr-CA", "fr-FR", "Y", "y"}, {"fr-CA", "fr-FR", "U", "u"},
     {"fr-FR", "fr-CA", "a", "A"},  // patte, pâte
     {"nl-NL", "nl-BE", "x", "G"},
+    // r-coloured vowels from a US voice (english_r below)
+    {"en-GB", "en-US", "", ""}, {"en-AU", "en-US", "", ""}, {"en-ZA", "en-US", "", ""}, {"en-NZ", "en-US", "", ""},
 };
 
 // Whether a language tag is lang ("en-US", "en_us"); a bare "es" stands for every es-* but the reference's.
@@ -1999,21 +2001,59 @@ char *vxs_text_xsampa(VxStream *s, const char *voice_key, const char *language, 
             if (d[i][j - 1] + kGap < m) m = d[i][j - 1] + kGap;
             d[i][j] = m;
         }
-    for (int i = na, j = nb; i > 0 && j > 0;) {
-        int same = !strcmp(a[i - 1], b[j - 1]), rule = same ? -1 : dialect_rule(language, ref, a[i - 1], b[j - 1]);
-        int c = same ? 0 : rule >= 0 ? 1 : va[i - 1] == vb[j - 1] ? 3 : 6;
-        if (d[i][j] == d[i - 1][j - 1] + c) {
-            if (rule >= 0) strcpy(a[i - 1], b[j - 1]);
-            i--, j--;
-        } else if (d[i][j] == d[i - 1][j] + kGap) i--;
-        else j--;
+    // the alignment, start to end: a's token and b's (-1 for none), and the rule taking one to the other
+    int pa[128], pb[128], pr[128], np = 0;
+    for (int i = na, j = nb; i > 0 || j > 0;) {
+        if (i > 0 && j > 0) {
+            int same = !strcmp(a[i - 1], b[j - 1]), rule = same ? -1 : dialect_rule(language, ref, a[i - 1], b[j - 1]);
+            int c = same ? 0 : rule >= 0 ? 1 : va[i - 1] == vb[j - 1] ? 3 : 6;
+            if (d[i][j] == d[i - 1][j - 1] + c) { pa[np] = i - 1, pb[np] = j - 1, pr[np++] = rule; i--, j--; continue; }
+        }
+        if (i > 0 && (j == 0 || d[i][j] == d[i - 1][j] + kGap)) { pa[np] = i - 1, pb[np] = -1, pr[np++] = -1; i--; }
+        else { pa[np] = -1, pb[np] = j - 1, pr[np++] = -1; j--; }
     }
+    for (int k = 0; k < np / 2; k++) {
+        int t = pa[k]; pa[k] = pa[np - 1 - k]; pa[np - 1 - k] = t;
+        t = pb[k]; pb[k] = pb[np - 1 - k]; pb[np - 1 - k] = t;
+        t = pr[k]; pr[k] = pr[np - 1 - k]; pr[np - 1 - k] = t;
+    }
+    // English r-coloured vowels (Nico, 2026-12-04): the US voice says where an r follows a vowel (not before
+    // another vowel), the British one which vowel it is, and both are written: the British vowel and an r (pI@r,
+    // pE@r, pU@r, Vp@r, pAr). Each voice says it back as its own (vxphonemes.c english_r).
+    int en_us = dialect_is(language, "en-US", ""), rhotic = en_us || !strcmp(ref, "en-US");
+    char (*us)[16] = en_us ? a : b, (*gb)[16] = en_us ? b : a;
+    int nus = en_us ? na : nb;
+    unsigned char vus[64], rcol[64] = {0}, rafter[64] = {0};
+    for (int u = 0; rhotic && u < nus; u++) vus[u] = en_us ? va[u] : vb[u];
+    for (int u = 0; rhotic && u + 1 < nus; u++)
+        if (vus[u] && !strcmp(us[u + 1], "r") && !(u + 2 < nus && vus[u + 2])) rcol[u] = rafter[u + 1] = 1;
+    static const char *const kRVowel[][2] = {{"E", "E@"}, {"i", "I@"}, {"I", "I@"}, {"U", "U@"}, {"u", "U@"}};
     size_t len = 1;
-    for (int i = 0; i < na; i++) len += strlen(a[i]);
+    for (int i = 0; i < na; i++) len += strlen(a[i]) + 1;
+    for (int j = 0; j < nb; j++) len += strlen(b[j]) + 1;
     char *o = malloc(len);
     if (!o) return NULL;
     o[0] = 0;
-    for (int i = 0; i < na; i++) strcat(o, a[i]);
+    for (int k = 0; k < np; k++) {
+        int ui = en_us ? pa[k] : pb[k], gi = en_us ? pb[k] : pa[k];
+        const char *own = pa[k] >= 0 ? (pr[k] >= 0 ? b[pb[k]] : a[pa[k]]) : NULL;
+        if (rhotic && ui >= 0 && rcol[ui]) {
+            const char *w = en_us ? us[ui] : own;
+            for (size_t r = 0; r < sizeof kRVowel / sizeof *kRVowel; r++)
+                if (!strcmp(us[ui], kRVowel[r][0])) w = kRVowel[r][1];
+            if (w) strcat(o, w);
+        } else if (rhotic && ui >= 0 && rafter[ui]) {  // the r, after the British voice's @ if it has one (fire)
+            int own_vowel = pa[k] >= 0 && va[pa[k]];
+            if (own_vowel) strcat(o, own);
+            else if (gi >= 0 && !strcmp(gb[gi], "@")) strcat(o, "@");
+            strcat(o, "r");
+            if (own && !own_vowel && strcmp(own, "r")) strcat(o, own);
+        } else if (rhotic && ui >= 0 && gi >= 0 && !strcmp(us[ui], "3`") && !strcmp(gb[gi], "@")) {
+            int next = pa[k] + 1;  // the voice's next sound already an r: not twice
+            strcat(o, "@");
+            if (!(next < na && !strcmp(a[next], "r"))) strcat(o, "r");
+        } else if (own) strcat(o, own);
+    }
     return o;
 }
 
