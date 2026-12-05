@@ -191,6 +191,22 @@ private struct MobileEntrySheet: View {
 
     private var voice: VoiceItem? { voices.first { $0.entry?.key == voiceKey } ?? voices.first }
 
+    // Patterns and replacements are typed as they are: the keyboard's smart punctuation (curly quotes, -- as a dash)
+    // is put back (a " in X-SAMPA is a stress mark; a regular expression's quotes and -- are literal). SwiftUI's
+    // TextField can't turn it off.
+    private func straight(_ s: String) -> String {
+        var o = ""
+        for c in s {
+            switch c {
+            case "\u{201C}", "\u{201D}", "\u{201E}": o.append("\"")
+            case "\u{2018}", "\u{2019}", "\u{201A}": o.append("'")
+            case "\u{2014}": o.append("--")
+            default: o.append(c)
+            }
+        }
+        return o
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -200,10 +216,11 @@ private struct MobileEntrySheet: View {
                         .onChange(of: pattern) { _, p in  // a whole .dic line pasted: into the fields it names
                             if let e = EntryDraft.pastedLine(p) {
                                 pattern = e.pattern; replacement = e.replacement; caseSensitive = e.caseSensitive; type = e.type
-                            }
+                            } else if straight(p) != p { pattern = straight(p) }
                         }
                     TextField("Replacement", text: $replacement)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .onChange(of: replacement) { _, r in if straight(r) != r { replacement = straight(r) } }
                     Button("Insert Phoneme…") { showPhonemes = true }.disabled(voices.isEmpty)
                     Button("Convert to Phonemes", action: convert).disabled(voice == nil)
                 } footer: {
