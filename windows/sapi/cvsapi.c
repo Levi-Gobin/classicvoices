@@ -123,6 +123,7 @@ struct Engine {
     LONG refs;
     ISpObjectToken *token;
     VxStream *vxs;
+    int busy;  // in Speak (g_live_mu)
     // the voice speaking now: the token's own (own), or the one for text in
     // another language (automatic language switching, voice_for)
     char key[96], fallback[96], build[16], language[24];
@@ -135,6 +136,39 @@ struct Engine {
 };
 
 static Engine *from_tok(ISpObjectWithToken *t) { return (Engine *)((char *)t - offsetof(Engine, tok)); }
+
+// A 32-bit program has room for one voice's engines (each takes a 1 GB guest), but programs keep the voice they
+// switched away from: System.Speech's SelectVoice made every voice after the first silent ("could not be loaded
+// (out of memory)"). So in a 32-bit process, a voice about to be loaded or to speak first unloads every other
+// voice that isn't speaking; that one loads again when it's next used. 64-bit processes keep them all.
+static SRWLOCK g_live_mu = SRWLOCK_INIT;
+static Engine *g_live[64];
+static int g_nlive;
+
+static void live_add(Engine *e) {
+    AcquireSRWLockExclusive(&g_live_mu);
+    if (g_nlive < (int)(sizeof g_live / sizeof *g_live)) g_live[g_nlive++] = e;
+    ReleaseSRWLockExclusive(&g_live_mu);
+}
+static void live_remove(Engine *e) {
+    AcquireSRWLockExclusive(&g_live_mu);
+    for (int i = 0; i < g_nlive; i++) if (g_live[i] == e) { g_live[i] = g_live[--g_nlive]; break; }
+    ReleaseSRWLockExclusive(&g_live_mu);
+}
+// with g_live_mu held
+static void unload_others(Engine *self) {
+#ifndef _WIN64
+    for (int i = 0; i < g_nlive; i++) {
+        Engine *o = g_live[i];
+        if (o == self || o->busy || !o->vxs) continue;
+        logf_("unloading %s for %s (32-bit: one voice at a time)", o->key, self->key);
+        vxs_destroy(o->vxs);
+        o->vxs = NULL;
+    }
+#else
+    (void)self;
+#endif
+}
 
 static HRESULT STDMETHODCALLTYPE eng_QueryInterface(ISpTTSEngine *This, REFIID riid, void **ppv) {
     Engine *e = (Engine *)This;
@@ -152,6 +186,7 @@ static ULONG STDMETHODCALLTYPE eng_Release(ISpTTSEngine *This) {
     Engine *e = (Engine *)This;
     LONG r = InterlockedDecrement(&e->refs);
     if (r == 0) {
+        live_remove(e);
         if (e->vxs) vxs_destroy(e->vxs);
         if (e->token) ISpObjectToken_Release(e->token);
         free(e);
@@ -610,10 +645,7 @@ static void log_notices(Engine *e) {
     }
 }
 
-static HRESULT STDMETHODCALLTYPE eng_Speak(ISpTTSEngine *This, DWORD flags, REFGUID fmt, const WAVEFORMATEX *wfx,
-                                           const SPVTEXTFRAG *frags, ISpTTSEngineSite *site) {
-    (void)flags; (void)fmt; (void)wfx;
-    Engine *e = (Engine *)This;
+static HRESULT speak(Engine *e, const SPVTEXTFRAG *frags, ISpTTSEngineSite *site) {
     if (!site) return E_INVALIDARG;
     if (!e->key[0] || !ensure_stream(e)) return E_FAIL;
     use_voice(e, &e->own);
@@ -730,6 +762,21 @@ static HRESULT STDMETHODCALLTYPE eng_Speak(ISpTTSEngine *This, DWORD flags, REFG
     return S_OK;
 }
 
+static HRESULT STDMETHODCALLTYPE eng_Speak(ISpTTSEngine *This, DWORD flags, REFGUID fmt, const WAVEFORMATEX *wfx,
+                                           const SPVTEXTFRAG *frags, ISpTTSEngineSite *site) {
+    (void)flags; (void)fmt; (void)wfx;
+    Engine *e = (Engine *)This;
+    AcquireSRWLockExclusive(&g_live_mu);
+    e->busy = 1;
+    unload_others(e);
+    ReleaseSRWLockExclusive(&g_live_mu);
+    HRESULT hr = speak(e, frags, site);
+    AcquireSRWLockExclusive(&g_live_mu);
+    e->busy = 0;
+    ReleaseSRWLockExclusive(&g_live_mu);
+    return hr;
+}
+
 static HRESULT STDMETHODCALLTYPE eng_GetOutputFormat(ISpTTSEngine *This, const GUID *target, const WAVEFORMATEX *twfx,
                                                      GUID *out_id, WAVEFORMATEX **out_wfx) {
     (void)This; (void)target; (void)twfx;
@@ -792,10 +839,17 @@ static HRESULT STDMETHODCALLTYPE tok_SetObjectToken(ISpObjectWithToken *This, IS
         free(wl);
     }
     // Programs pick the voice well before they speak: load it now.
+    AcquireSRWLockExclusive(&g_live_mu);
+    e->busy = 1;
+    unload_others(e);
+    ReleaseSRWLockExclusive(&g_live_mu);
     if (ensure_stream(e)) {
         set_pack(e);
         vxs_preload(e->vxs, e->key);
     }
+    AcquireSRWLockExclusive(&g_live_mu);
+    e->busy = 0;
+    ReleaseSRWLockExclusive(&g_live_mu);
     return S_OK;
 }
 
@@ -831,6 +885,7 @@ static HRESULT STDMETHODCALLTYPE cf_CreateInstance(IClassFactory *This, IUnknown
     e->eng.lpVtbl = &kEngineVtbl;
     e->tok.lpVtbl = &kTokenVtbl;
     e->refs = 1;
+    live_add(e);
     InterlockedIncrement(&g_objects);
     HRESULT hr = eng_QueryInterface(&e->eng, riid, ppv);
     eng_Release(&e->eng);
