@@ -18,7 +18,7 @@ import urllib.request
 
 # The add-on's manifest, the Windows installer and the Android manifest carry
 # the same number (nvda/build.py checks the manifest).
-VERSION = "0.5.3"
+VERSION = "0.6.0"
 RELEASES = "https://api.github.com/repos/Levi-Gobin/classicvoices/releases?per_page=10"
 DEV_RELEASE = "https://api.github.com/repos/Levi-Gobin/classicvoices/releases/tags/dev-latest"
 PAGE = "https://github.com/Levi-Gobin/classicvoices/releases"
