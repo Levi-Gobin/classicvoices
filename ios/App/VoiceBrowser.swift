@@ -295,17 +295,46 @@ final class VoiceLibrary {
         return nil
     }
 
-    /// A premium Mac OS X voice's compact, when the same download brought it.
-    func compactMate(_ item: VoiceItem) -> String? {
-        item.kind == .premium ? packageMates(item).first { $0.hasSuffix("Compact") } : nil
+    /// One thing Delete can do, as a row's Delete action and the voice page offer it.
+    struct DeleteChoice: Identifiable {
+        let id: String
+        let label: String
+        let run: () -> Void
     }
 
-    /// Removes a premium Mac OS X voice and keeps its compact.
-    func removePremium(_ item: VoiceItem) {
-        guard let v = item.macPackage else { return }
-        let prefix = "com.levigobin.ClassicVoices.\(v.era)."
-        guard item.id.hasPrefix(prefix) else { return }
-        mac.remove(v, folder: String(item.id.dropFirst(prefix.count)))
+    /// What Delete can do for a downloaded voice: delete it, or, when its premium (or enhanced) voice and its
+    /// compact are both here from downloads, delete either one or both.
+    func deleteChoices(_ item: VoiceItem) -> [DeleteChoice] {
+        guard case .installed = state(item) else { return [] }
+        if let v = item.macPackage {
+            let folders = MacDownloads.folders(of: v)
+            if folders.count == 2, let big = folders.first(where: { !$0.hasSuffix("Compact") }),
+               let small = folders.first(where: { $0.hasSuffix("Compact") }) {
+                return [.init(id: "big", label: "Delete Premium") { self.mac.remove(v, folder: big) },
+                        .init(id: "small", label: "Delete Compact") { self.mac.remove(v, folder: small) },
+                        .init(id: "both", label: "Delete Both") { self.mac.remove(v) }]
+            }
+            return [.init(id: "one", label: "Delete") { self.mac.remove(v) }]
+        }
+        if let s = item.siriVoice,
+           let other = SiriDownloads.catalog.first(where: { $0.name == s.name && $0.locale == s.locale && $0.compact != s.compact }),
+           siri.installed.contains(other.id) {
+            let (big, small) = s.compact ? (other, s) : (s, other)
+            return [.init(id: "big", label: "Delete Enhanced") { self.siri.remove(big) },
+                    .init(id: "small", label: "Delete Compact") { self.siri.remove(small) },
+                    .init(id: "both", label: "Delete Both") { self.siri.remove(big); self.siri.remove(small) }]
+        }
+        return [.init(id: "one", label: "Delete") { self.remove(item) }]
+    }
+
+    /// The choices a premium Mac OS X voice's download offers besides taking everything in it (its compact too,
+    /// when the package has one): only the premium voice, or only the compact. None when its compact is already
+    /// here.
+    func downloadChoices(_ item: VoiceItem) -> [(label: String, run: () -> Void)] {
+        guard !item.isInstalled, progress(item) == nil, item.kind == .premium, let v = item.macPackage else { return [] }
+        if self.item(item.id + "Compact")?.isInstalled == true { return [] }
+        return [("Download Premium Only", { self.mac.download(v, part: .premium) }),
+                ("Download Compact Only", { self.mac.download(v, part: .compact) })]
     }
 
     /// The other voices that go with this one when it's deleted.
@@ -686,6 +715,7 @@ private struct VoiceRow: View {
     let item: VoiceItem
     let open: (BrowserRoute) -> Void
     @Environment(VoiceLibrary.self) private var library
+    @State private var confirmingDelete = false
 
     var body: some View {
         let state = library.state(item)
@@ -697,6 +727,13 @@ private struct VoiceRow: View {
             if state.isAvailable { open(.voice(item.id)) } else { library.toggleDownload(item) }
         }
         .accessibilityActions {
+            let deletes = library.deleteChoices(item)
+            if deletes.count == 1 {
+                Button("Delete") { deletes[0].run() }
+            } else if !deletes.isEmpty {
+                Button("Delete") { confirmingDelete = true }
+            }
+            ForEach(library.downloadChoices(item), id: \.label) { c in Button(c.label) { c.run() } }
             if state.isAvailable, let entry = item.entry {
                 Button("Play sample") {
                     SamplePlayer.shared.stop()
@@ -709,6 +746,10 @@ private struct VoiceRow: View {
                     SamplePlayer.shared.play(sample)
                 }
             }
+        }
+        .confirmationDialog("Delete \(item.name)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+            ForEach(library.deleteChoices(item)) { c in Button(c.label, role: .destructive) { c.run() } }
+            Button("Cancel", role: .cancel) {}
         }
     }
 }
@@ -912,29 +953,28 @@ struct VoiceDetail: View {
                     Text("\u{201c}Default\u{201d} follows the Settings tab.")
                 }
                 if case .installed(let n) = library.state(item) {
+                    let choices = library.deleteChoices(item)
                     Section {
                         Button(role: .destructive) { confirmingRemoval = true } label: {
-                            Label("Remove Voice", systemImage: "trash")
+                            Label("Delete Voice", systemImage: "trash")
                         }
                     } footer: {
                         let mates = library.packageMates(item)
                         Text("Frees \(VoiceFormatting.size(n)). You can download it again."
-                             + (mates.isEmpty ? "" : " \(mates.joined(separator: ", ")) came in the same download and goes too."))
+                             + (choices.count > 1 ? " You can delete either version or both."
+                                : mates.isEmpty ? "" : " \(mates.joined(separator: ", ")) came in the same download and goes too."))
                     }
-                    .confirmationDialog("Remove \(item.name)?", isPresented: $confirmingRemoval, titleVisibility: .visible) {
-                        Button("Remove", role: .destructive) { library.remove(item) }
+                    .confirmationDialog("Delete \(item.name)?", isPresented: $confirmingRemoval, titleVisibility: .visible) {
+                        ForEach(choices) { c in Button(c.label, role: .destructive) { c.run() } }
                         Button("Cancel", role: .cancel) {}
                     } message: {
-                        Text("Anything set to this voice falls back to a system voice until you download it again.")
+                        Text("Anything set to a deleted voice falls back to a system voice until you download it again.")
                     }
-                    if let mate = library.compactMate(item) {
-                        Section {
-                            Button(role: .destructive) { library.removePremium(item) } label: {
-                                Label("Remove Premium, Keep Compact", systemImage: "trash")
-                            }
-                        } footer: {
-                            Text("Frees \(VoiceFormatting.size(n)). \(mate.dropLast(7)) (compact) stays.")
-                        }
+                }
+                if let error = library.error(item) {
+                    Section {
+                        Text(error).foregroundStyle(.red)
+                        Button("Dismiss") { library.dismissErrors() }
                     }
                 }
             }

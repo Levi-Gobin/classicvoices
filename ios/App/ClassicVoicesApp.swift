@@ -88,6 +88,55 @@ struct ClassicVoicesApp: App {
             }
         }
         _ = VoiceLibrary.shared
+        // `-macvoice <era> <name> [all|premium|compact] [one|big|small|both|keep]`: downloads that Mac OS X voice
+        // (that part of it) if it isn't here, deletes as the voice page's Delete choice of that id does (keep: none),
+        // and prints what the store holds for it before and after, then quits (a test).
+        if let i = CommandLine.arguments.firstIndex(of: "-macvoice"), i + 2 < CommandLine.arguments.count {
+            let a = Array(CommandLine.arguments[(i + 1)...])
+            let era = a[0], name = a[1]
+            let part = a.count > 2 ? MacDownloads.Part(rawValue: a[2]) ?? .all : .all
+            let choice = a.count > 3 ? a[3] : "default"
+            Task { @MainActor in
+                let lib = VoiceLibrary.shared
+                @MainActor func show(_ when: String) {
+                    try? VoiceStore.shared.refresh()
+                    lib.mac.refresh()
+                    lib.rebuild()
+                    let snap = VoiceStore.shared.snapshot
+                    let paths = snap.paths.filter { $0.hasPrefix("\(era)/\(name)") || $0.hasPrefix("\(era)/.installed") }.sorted()
+                    let items = lib.items.filter { $0.id.hasPrefix("com.levigobin.ClassicVoices.\(era).\(name)") }
+                    print("MACVOICE \(when): paths \(paths.prefix(12)) markers \(snap.markers.filter { $0.key.hasPrefix(era) })")
+                    for it in items { print("MACVOICE \(when): item \(it.id) state \(lib.state(it)) package \(it.macPackage?.product ?? "-") error \(lib.error(it) ?? "-")") }
+                    fflush(stdout)
+                }
+                guard let v = MacDownloads.catalog.first(where: { $0.era == era && $0.name == name }) else {
+                    print("MACVOICE no \(era) \(name) in the catalog"); exit(1)
+                }
+                show("before")
+                if !lib.mac.installed.contains(v.id) {
+                    lib.mac.download(v, part: part)
+                    for _ in 0..<1200 where !lib.mac.installed.contains(v.id) && lib.mac.errors[v.id] == nil {
+                        try? await Task.sleep(for: .milliseconds(500))
+                        try? VoiceStore.shared.refresh()
+                        lib.mac.refresh()
+                    }
+                    show("downloaded")
+                }
+                lib.rebuild()
+                let ids = ["com.levigobin.ClassicVoices.\(era).\(name)", "com.levigobin.ClassicVoices.\(era).\(name)Compact"]
+                guard let item = lib.items.first(where: { ids.contains($0.id) && $0.isInstalled })
+                        ?? lib.items.first(where: { $0.id == ids[0] }) else {
+                    print("MACVOICE no item"); exit(1)
+                }
+                let choices = lib.deleteChoices(item)
+                print("MACVOICE choices \(choices.map(\.label)) download choices \(lib.downloadChoices(item).map(\.label))")
+                if choice == "keep" { exit(0) }
+                if let c = choices.first(where: { $0.id == choice }) ?? (choice == "default" ? choices.last : nil) { c.run() }
+                try? await Task.sleep(for: .seconds(5))
+                show("removed")
+                exit(0)
+            }
+        }
         Task.detached {
             let imported = MacinTalkImport.run()
             if !imported.isEmpty { print("IMPORTED \(imported)"); fflush(stdout) }
