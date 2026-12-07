@@ -204,12 +204,52 @@ final class VoiceStore: @unchecked Sendable {
                 if d.isEmpty { break }
             }
         }
-        try call(["op": "commit", "path": rel])
+        do {
+            try call(["op": "commit", "path": rel])
+        } catch {
+            // into a folder that's still in the App Group: the app puts it there itself
+            guard let g = legacy(rel, parent: true) else { throw error }
+            try? call(["op": "discard"])
+            let fm = FileManager.default
+            try? fm.removeItem(at: g)
+            try fm.createDirectory(at: g.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try fm.copyItem(at: local, to: g)
+            AppLog.write("installed \(rel) in the App Group (the extension couldn\u{2019}t: \(error.localizedDescription))")
+        }
     }
 
-    func write(_ data: Data, at rel: String) throws { try call(["op": "write", "path": rel, "data": data]) }
+    /// Voices from before 2026-10-18 can still be in the App Group, linked into the extension's store
+    /// (VoiceCatalog.adoptLegacy). The extension isn't allowed to change things there (deleting one said "you
+    /// don't have permission to access it"), but the app is. The App Group's `rel` (with `parent`, when its folder
+    /// is there), for doing it here after the extension couldn't; nil when the App Group hasn't got it.
+    private func legacy(_ rel: String, parent: Bool = false) -> URL? {
+        guard let group = VoiceCatalog.legacyGroupRoot, !rel.isEmpty, !rel.hasPrefix("/"),
+              !rel.split(separator: "/").contains("..") else { return nil }
+        let g = group.appendingPathComponent(rel)
+        let check = parent ? g.deletingLastPathComponent() : g
+        return check.path.hasPrefix(group.path + "/") && FileManager.default.fileExists(atPath: check.path) ? g : nil
+    }
 
-    func delete(_ rel: String) throws { try call(["op": "delete", "path": rel]) }
+    func write(_ data: Data, at rel: String) throws {
+        do {
+            try call(["op": "write", "path": rel, "data": data])
+        } catch {
+            guard let g = legacy(rel, parent: true) else { throw error }
+            try data.write(to: g)
+            AppLog.write("wrote \(rel) in the App Group (the extension couldn\u{2019}t: \(error.localizedDescription))")
+        }
+    }
+
+    func delete(_ rel: String) throws {
+        do {
+            try call(["op": "delete", "path": rel])
+        } catch {
+            guard let g = legacy(rel) else { throw error }
+            try FileManager.default.removeItem(at: g)
+            AppLog.write("deleted \(rel) in the App Group (the extension couldn\u{2019}t: \(error.localizedDescription))")
+            try? call(["op": "delete", "path": rel])  // a link left pointing at it
+        }
+    }
 
     /// Speaks a phrase with a voice key inside the extension; nil when it worked.
     func test(_ key: String) -> String? {
