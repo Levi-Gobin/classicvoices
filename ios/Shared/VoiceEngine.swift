@@ -577,7 +577,7 @@ struct SpeechJob {
         parser.dictionary = phonemes == nil ? nil : dictionary
         parser.exactPitch = exactPitch
         parser.phonemes = phonemes
-        let xml = XMLParser(data: Data(ssml.utf8))
+        let xml = XMLParser(data: Data(xmlSafe(ssml).utf8))
         xml.delegate = parser
         if xml.parse() {
             var job = parser.job
@@ -590,6 +590,23 @@ struct SpeechJob {
         job.text = (phonemes == nil ? nil : dictionary).map { $0.speechText(plain, rules: rules, phonemes: phonemes) }
             ?? rules?.apply(plain) ?? plain
         return job
+    }
+}
+
+extension SpeechJob {
+    /// The request with each character XML 1.0 doesn't allow (controls other than tab, line feed and return, and
+    /// U+FFFE/U+FFFF) as a space, one for one. The system puts the text into the SSML as typed, so one ESC or form
+    /// feed made the whole request unreadable, and it was then said at the default rate and pitch, without its
+    /// pauses and marks. The text path turns ESC into a space anyway; a typed command (\rate=200\) still
+    /// works, since the engine gives it its ESC back (core/vxstream.c typed_commands).
+    static func xmlSafe(_ s: String) -> String {
+        func bad(_ u: Unicode.Scalar) -> Bool {
+            (u.value < 0x20 && u.value != 0x09 && u.value != 0x0A && u.value != 0x0D) || u.value == 0xFFFE || u.value == 0xFFFF
+        }
+        guard s.unicodeScalars.contains(where: bad) else { return s }
+        var out = String.UnicodeScalarView()
+        for u in s.unicodeScalars { out.append(bad(u) ? " " : u) }
+        return String(out)
     }
 }
 
