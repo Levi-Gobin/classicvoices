@@ -156,9 +156,13 @@ targetTemplates:
             cp "$SRC/Support/voiced" "$DST/voiced"
             rsync -a --delete "$SRC/TTSResources/" "$DST/TTSResources/"
           done
-          # iOS 10's speech bundle: only the engine for Mavericks premium voices
+          # iOS 10's speech bundle: the engine for its own voices (VoiceServices' TTSResources, when fetched)
+          # and the Mavericks premium voices
           mkdir -p "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Voices/ios10"
           cp "$SRCROOT/../extracted/ios10/TTSSpeechBundle.speechbundle/TTSSpeechBundle" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Voices/ios10/voiced"
+          if [ -d "$SRCROOT/../extracted/ios10/TTSResources" ]; then
+            rsync -a --delete --exclude Tones "$SRCROOT/../extracted/ios10/TTSResources/" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Voices/ios10/TTSResources/"
+          fi
           # MacinTalk generations (Alex is copied onto each device separately: ~400-670 MB)
           for G in mt104 mt105 mt106 mt107; do
             if [ -e "$SRCROOT/../extracted/$G/MacinTalk" ]; then

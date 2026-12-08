@@ -28,8 +28,8 @@ PURPOSE = {
     "ios3": "the iOS 3 voices", "ios4": "the iOS 4 voices", "ios5": "the iOS 5 voices and their enhanced versions",
     "ios6": "the iOS 6 voices and their enhanced versions; also the Lion and Mountain Lion voices",
     "ios70": "the iOS 7 voices and their enhanced versions; also the Mavericks compact voices",
-    "ios7": "engine only, read from Apple's server (about 50 MB): the iOS 7 Siri voices and Mavericks compact voices",
-    "ios10": "engine only: Mavericks premium voices",
+    "ios7": "the iOS 7.1 voices, read from Apple's server; also the iOS 7 Siri voices and the Mavericks compact voices",
+    "ios10": "the iOS 10 voices; also the Mavericks premium voices",
 }
 
 
@@ -117,25 +117,27 @@ def stream_rootfs(url, dest, progress):
 
 
 def _import_engine_only(key, voices_root, progress):
-    """iOS 7.1.2 is only an engine here (Siri voices, Mavericks compacts):
-    read its voiced and common data out of the IPSW on Apple's server
-    (rangefs) instead of downloading the whole root filesystem."""
+    """iOS 7.1.2: read its engine, common data and voices out of the IPSW on
+    Apple's server (rangefs) instead of downloading the whole root filesystem."""
     from . import rangefs
     build, url, _size = FIRMWARE[key]
     build_key, _device, nice = firmware.SUPPORTED[build]
     progress("Reading the %s engine from Apple's server" % nice, None)
     vol, member = rangefs.open_volume(url, build, progress)
     fw = "System/Library/PrivateFrameworks/VoiceServices.framework/"
-    voiced, common = vol.entry(fw + "Support/voiced"), vol.entry(fw + "TTSResources/common")
-    if not voiced or not common:
+    voiced, res = vol.entry(fw + "Support/voiced"), vol.entry(fw + "TTSResources")
+    if not voiced or not res:
         raise firmware.ImportError_("voiced/TTSResources missing from the firmware")
     dest = os.path.join(voices_root, build_key)
     tmp = dest + ".part"
     if os.path.isdir(tmp):
         shutil.rmtree(tmp)
     firmware._copy_entry(vol, voiced, os.path.join(tmp, "voiced"))
-    progress(None, 0.5)
-    firmware._copy_tree(vol, common, os.path.join(tmp, "TTSResources", "common"))
+    progress(None, 0.2)
+    # the common data, and iOS 7.1's own voices in the languages wanted
+    wanted = firmware.wanted_languages(firmware._data_root(voices_root))
+    firmware._copy_tree(vol, res, os.path.join(tmp, "TTSResources"), progress,
+                        skip=lambda name: not firmware.language_wanted(name, wanted))
     if os.path.isdir(dest):
         shutil.rmtree(dest)
     os.rename(tmp, dest)

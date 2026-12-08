@@ -49,7 +49,8 @@ func profileAppGroups(_ url: URL) -> [String]? {
 enum VoiceCatalog {
     static let builds = [("ios6", "iOS 6", "6.1.6"), ("ios5", "iOS 5", "5.1.1"),
                          ("ios4", "iOS 4", "4.3.5"), ("ios3", "iOS 3", "3.1.3"),
-                         ("ios70", "iOS 7", "7.0.6")]  // iOS 7.0.6's own engine ("ios7" is 7.1.2's)
+                         ("ios70", "iOS 7", "7.0.6"),  // iOS 7.0.6's own engine ("ios7" is 7.1.2's)
+                         ("ios7", "iOS 7.1", "7.1.2"), ("ios10", "iOS 10", "10.3.4")]  // their voices, when imported
 
     /// Mac OS X releases whose Nuance voices we carry: compacts are bundled,
     /// premium voices (and the extra compacts) are downloaded.

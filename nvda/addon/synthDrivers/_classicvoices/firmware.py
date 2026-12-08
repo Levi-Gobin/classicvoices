@@ -595,6 +595,13 @@ def import_rootfs(tmp, rootfs_name, build, voices_root, progress):
                 for child in vol.children(bundle) if bundle else []:
                     if re.match(r"phonemeMap-[A-Za-z-]+\.json$", child[0]):
                         _copy_entry(vol, child, os.path.join(dest, "phonemeMaps", child[0]))
+                # and iOS 10's own voices, which VoiceServices still keeps
+                res = vol.entry("System/Library/PrivateFrameworks/VoiceServices.framework/TTSResources")
+                if res:
+                    progress("Copying the iOS 10 voices", None)
+                    wanted = wanted_languages(_data_root(voices_root))
+                    _copy_tree(vol, res, os.path.join(dest, "TTSResources"), progress,
+                               skip=lambda name: not language_wanted(name, wanted))
             else:
                 fw = vol.entry("System/Library/PrivateFrameworks/VoiceServices.framework")
                 if not fw:
@@ -610,15 +617,6 @@ def import_rootfs(tmp, rootfs_name, build, voices_root, progress):
                 wanted = wanted_languages(_data_root(voices_root))
                 _copy_tree(vol, res, os.path.join(dest, "TTSResources"), progress,
                            skip=lambda name: not language_wanted(name, wanted))
-                if build_key == "ios7":
-                    # iOS 7 is only an engine for the Mavericks voices; its own
-                    # voices are not wanted (and are another firmware's anyway).
-                    res_dir = os.path.join(dest, "TTSResources")
-                    for name in os.listdir(res_dir):
-                        if name != "common":
-                            p = os.path.join(res_dir, name)
-                            if os.path.isdir(p):
-                                shutil.rmtree(p)
         finally:
             f.close()
     finally:

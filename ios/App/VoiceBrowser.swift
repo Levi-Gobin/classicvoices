@@ -22,6 +22,8 @@ struct VoiceVersion: Identifiable, Hashable {
         .init(id: "ios5", platform: .iOS, name: "iOS 5", number: "5.1.1", builds: ["ios5"]),
         .init(id: "ios6", platform: .iOS, name: "iOS 6", number: "6.1.6", builds: ["ios6"]),
         .init(id: "ios7", platform: .iOS, name: "iOS 7", number: "7.0.6", builds: ["ios70"]),
+        .init(id: "ios71", platform: .iOS, name: "iOS 7.1", number: "7.1.2", builds: ["ios7"]),
+        .init(id: "ios10", platform: .iOS, name: "iOS 10", number: "10.3.4", builds: ["ios10"]),
         .init(id: "siri7", platform: .iOS, name: "iOS 7 Siri", number: "7.1.2", builds: ["siri7"]),
         .init(id: "tiger", platform: .macOS, name: "Tiger", number: "10.4", builds: ["mt104"]),
         .init(id: "leopard", platform: .macOS, name: "Leopard", number: "10.5", builds: ["mt105"]),
