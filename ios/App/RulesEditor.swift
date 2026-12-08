@@ -22,7 +22,7 @@ struct RulesEditor: View {
     private var shown: [PronunciationRules.Info] {
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
         guard !q.isEmpty else { return rules }
-        return rules.filter { $0.pattern.lowercased().contains(q) || $0.replacement.lowercased().contains(q) }
+        return rules.filter { $0.pattern.lowercased().contains(q) || shownReplacement($0).lowercased().contains(q) }
     }
 
     var body: some View {
@@ -47,13 +47,6 @@ struct RulesEditor: View {
                     .autocorrectionDisabled()
             }
             Section {
-                TextField("Text to try", text: $tryText)
-                Button("Speak It") { speak() }.disabled(tryText.isEmpty || voice == nil)
-                if !rules.isEmpty, rules.contains(where: \.off) {
-                    Button("Turn All Rules Back On") { setAll(false) }
-                }
-            } header: { Text("Try it") }
-            Section {
                 if shown.isEmpty {
                     Text(rules.isEmpty ? "This voice has no pronunciation rules, or they're turned off in its settings." : "No matches")
                 }
@@ -61,20 +54,51 @@ struct RulesEditor: View {
                     Toggle(isOn: Binding(get: { !r.off }, set: { on in set(r, off: !on) })) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(r.pattern).font(.body.monospaced())
-                            Text("becomes \u{201c}\(r.replacement)\u{201d}" + (r.caseless ? ", any case" : "")
+                            Text("becomes \u{201c}\(shownReplacement(r))\u{201d}" + (r.caseless ? ", any case" : "")
                                  + (r.file.hasPrefix("pack-") ? ", newer rules" : ""))
                                 .font(.footnote).foregroundStyle(.secondary)
                         }
                     }
-                    .accessibilityLabel("\(r.pattern), becomes \(r.replacement)")
+                    .accessibilityLabel("\(r.pattern), becomes \(shownReplacement(r))")
                 }
             } header: {
                 Text(rules.isEmpty ? "Rules" : "\(rules.count) rules, \(rules.filter(\.off).count) off")
             }
+            Section {
+                TextField("Text to try", text: $tryText)
+                Button("Speak It") { speak() }.disabled(tryText.isEmpty || voice == nil)
+                if !rules.isEmpty, rules.contains(where: \.off) {
+                    Button("Turn All Rules Back On") { setAll(false) }
+                }
+            } header: { Text("Try it") }
         }
         .formStyle(.grouped)
         .navigationTitle("Pronunciation Rules")
         .onAppear(perform: reload)
+    }
+
+    /// The replacement as the dictionaries write it: Apple's phonemes (L&H+ between ESC/+ marks, or after
+    /// ESC\toi=lhp\) as ~~X-SAMPA~~ in the voice's language (vx_lhp_to_xsampa), the escape left out.
+    private func shownReplacement(_ r: PronunciationRules.Info) -> String {
+        let esc = "\u{1b}"
+        var t = r.replacement.replacingOccurrences(of: esc + "\\toi=lhp\\", with: esc + "/+")
+            .replacingOccurrences(of: esc + "\\toi=orth\\", with: esc + "/+")
+        var out = ""
+        let lang = voice?.language ?? "en-US"
+        while let open = t.range(of: esc + "/+") {
+            out += t[..<open.lowerBound]
+            let rest = t[open.upperBound...]
+            let close = rest.range(of: esc + "/+")
+            let symbols = String(close.map { rest[..<$0.lowerBound] } ?? rest)
+            if let c = vx_lhp_to_xsampa(symbols, lang) {
+                out += "~~" + String(cString: c) + "~~"
+                free(c)
+            } else {
+                out += symbols
+            }
+            t = close.map { String(rest[$0.upperBound...]) } ?? ""
+        }
+        return (out + t).replacingOccurrences(of: esc, with: "")
     }
 
     private func reload() {
