@@ -36,6 +36,8 @@ VERSIONS = [
     Version("ios5", "iOS 5", "ios", ["ios5"], "5.1.1"),
     Version("ios6", "iOS 6", "ios", ["ios6"], "6.1.6"),
     Version("ios70", "iOS 7", "ios", ["ios70"], "7.0.6"),
+    Version("ios7", "iOS 7.1", "ios", ["ios7"], "7.1.2"),
+    Version("ios10", "iOS 10", "ios", ["ios10"], "10.3.4"),
     Version("siri7", "iOS 7 Siri", "ios", ["ios7"], "7.1.2"),
     Version("mac107", "Lion", "mac", ["ios5", "ios6"], "10.7"),
     Version("mac108", "Mountain Lion", "mac", ["ios6", IOS7], "10.8"),
@@ -207,7 +209,7 @@ class Library:
         for key, v in have.items():
             build, rest = key.split("/", 1)
             name = v.name.split(" (")[0]
-            if build in ("ios3", "ios4", "ios5", "ios6", "ios70"):
+            if build in ("ios3", "ios4", "ios5", "ios6", "ios70", "ios7", "ios10"):
                 compact_names[(build, rest)] = name
                 items.append(Item(key, VERSION[build], name, "compact", v.language, "builtin"))
             elif build in ("ios5e", "ios6e", "ios70e"):
@@ -297,10 +299,15 @@ class Library:
 
     def firmware_missing(self, version):
         """The firmware to get (suggested keys) before a version's voices speak."""
+        if version.id in ("ios7", "ios10") and not cv_voices.has_voices(system.voices_root(), version.id):
+            return [version.id]
         return [suggested(f) for f in version.firmware if not self.firmware_imported(f)]
 
     def firmware_ready(self, version):
         if not all(self.firmware_imported(f) for f in version.firmware):
+            return False
+        # iOS 7.1 and 10: imported before as engines only; again, for their voices
+        if version.id in ("ios7", "ios10") and not cv_voices.has_voices(system.voices_root(), version.id):
             return False
         if version.platform == "mac":
             return os.path.isdir(os.path.join(system.voices_root(), version.id, "common"))

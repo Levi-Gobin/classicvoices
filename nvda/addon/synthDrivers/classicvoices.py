@@ -40,7 +40,7 @@ ESC_SPELL, ESC_NORMAL = "\x1b\\tn=spell\\", "\x1b\\tn=normal\\"
 # timing_commands): the same on every platform.
 
 # Order in the voice list: the release, then the kind of voice.
-_RELEASE_ORDER = ("ios3", "ios4", "ios5", "ios6", "ios70", "siri7", "mac107", "mac108", "mac109")
+_RELEASE_ORDER = ("ios3", "ios4", "ios5", "ios6", "ios70", "ios7", "ios10", "siri7", "mac107", "mac108", "mac109")
 _KIND_ORDER = ("compact", "enhanced", "premium")
 
 

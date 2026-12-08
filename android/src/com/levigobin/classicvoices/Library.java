@@ -44,6 +44,8 @@ final class Library {
         new Version("ios5", "iOS 5", "5.1.1", false, "ios5"),
         new Version("ios6", "iOS 6", "6.1.6", false, "ios6"),
         new Version("ios70", "iOS 7", "7.0.6", false, "ios70"),
+        new Version("ios7", "iOS 7.1", "7.1.2", false, "ios7"),
+        new Version("ios10", "iOS 10", "10.3.4", false, "ios10"),
         new Version("siri7", "iOS 7 Siri", "7.1.2", false, "ios7"),
         new Version("mac107", "Lion", "10.7", true, "ios5", "ios6"),
         new Version("mac108", "Mountain Lion", "10.8", true, "ios6", IOS7),
@@ -166,11 +168,21 @@ final class Library {
     /** The firmware to get (suggested keys) before a version's voices speak. */
     static List<String> missing(Context c, Version v) {
         List<String> out = new ArrayList<>();
+        if (needsVoices(c, v)) { out.add(v.id); return out; }
         for (String f : v.firmware) if (!firmwareImported(c, f)) out.add(suggested(f));
         return out;
     }
 
+    /** iOS 7.1 and 10: 7.1.2 and 10.3.4 were imported as engines only before; again, for their voices. */
+    static boolean needsVoices(Context c, Version v) {
+        if (!v.id.equals("ios7") && !v.id.equals("ios10")) return false;
+        String[] langs = new File(Data.voicesDir(c), v.id + "/TTSResources").list();
+        if (langs != null) for (String l : langs) if (new File(Data.voicesDir(c), v.id + "/TTSResources/" + l + "/broker.hdr").isFile()) return false;
+        return true;
+    }
+
     static boolean ready(Context c, Version v) {
+        if (needsVoices(c, v)) return false;
         for (String f : v.firmware) if (!firmwareImported(c, f)) return false;
         return !v.mac || new File(Data.voicesDir(c), v.id + "/common").isDirectory();
     }

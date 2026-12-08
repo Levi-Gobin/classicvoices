@@ -329,22 +329,28 @@ final class Firmware {
      * voiced and common data, read out of the IPSW on Apple's server. Returns
      * the bytes read from Apple.
      */
-    static long importEngineOnly(File voices, Build b, Progress p) throws IOException {
+    static long importEngineOnly(File voices, Build b, java.util.Set<String> wanted, Progress p) throws IOException {
         p.step("Reading the " + b.nice + " engine from Apple's server");
         p.fraction(-1);
         RangeFs.Volume rv = RangeFs.open(b, p);
         Hfs vol = rv.hfs;
         String fw = "System/Library/PrivateFrameworks/VoiceServices.framework/";
-        Hfs.Entry voiced = vol.entry(fw + "Support/voiced"), common = vol.entry(fw + "TTSResources/common");
-        if (voiced == null || common == null) {
+        Hfs.Entry voiced = vol.entry(fw + "Support/voiced"), res = vol.entry(fw + "TTSResources");
+        if (voiced == null || res == null) {
             throw new IOException("voiced/TTSResources missing from the firmware");
         }
         File dest = new File(voices, b.key + ".importing");
         deleteTree(dest);
-        p.step("Copying the " + b.nice + " engine");
+        p.step("Copying the " + b.nice + " engine and voices");
         vol.copyFile(voiced, new File(dest, "voiced"), p);
-        p.fraction(0.5);
-        vol.copyTree(common, new File(dest, "TTSResources/common"), p);
+        p.fraction(0.2);
+        // the common data, and its own voices in the languages wanted
+        File tr = new File(dest, "TTSResources");
+        for (Hfs.Entry k : vol.children(res)) {
+            if (k.name.contains("/") || k.name.startsWith(".")) continue;
+            if (!k.dir) vol.copyFile(k, new File(tr, k.name), p);
+            else if (Languages.isWanted(k.name, wanted)) vol.copyTree(k, new File(tr, k.name), p);
+        }
         File fin = new File(voices, b.key);
         deleteTree(fin);
         if (!dest.renameTo(fin)) throw new IOException("couldn't move the imported files into place");
@@ -361,7 +367,7 @@ final class Firmware {
         voices.mkdirs();
         if (local == null && engineOnly(b)) {
             try {
-                importEngineOnly(voices, b, p);
+                importEngineOnly(voices, b, Languages.wanted(c), p);
                 return;
             } catch (Progress.Cancelled e) {
                 deleteTree(new File(voices, b.key + ".importing"));
@@ -392,10 +398,21 @@ final class Firmware {
                 p.step("Copying the " + b.nice + " engine and voices");
                 p.fraction(-1);
                 if (b.key.equals("ios10")) {
-                    // iOS 10 is only the engine for the Mavericks premium voices
+                    // iOS 10's engine (also the Mavericks premium voices'), and its own voices, which VoiceServices
+                    // still keeps
                     Hfs.Entry bundle = vol.entry("System/Library/TTSPlugins/TTSSpeechBundle.speechbundle/TTSSpeechBundle");
                     if (bundle == null) throw new IOException("the speech engine isn't in this firmware");
                     vol.copyFile(bundle, new File(dest, "voiced"), p);
+                    Hfs.Entry res10 = vol.entry("System/Library/PrivateFrameworks/VoiceServices.framework/TTSResources");
+                    if (res10 != null) {
+                        java.util.Set<String> wanted = Languages.wanted(c);
+                        File tr = new File(dest, "TTSResources");
+                        for (Hfs.Entry k : vol.children(res10)) {
+                            if (k.name.contains("/") || k.name.startsWith(".") || k.name.equals("Tones")) continue;
+                            if (!k.dir) vol.copyFile(k, new File(tr, k.name), p);
+                            else if (Languages.isWanted(k.name, wanted)) vol.copyTree(k, new File(tr, k.name), p);
+                        }
+                    }
                     File fin = new File(voices, b.key);
                     deleteTree(fin);
                     if (!dest.renameTo(fin)) throw new IOException("couldn't move the imported files into place");
@@ -405,23 +422,13 @@ final class Firmware {
                 Hfs.Entry res = vol.entry("System/Library/PrivateFrameworks/VoiceServices.framework/TTSResources");
                 if (voiced == null || res == null) throw new IOException("the speech engine isn't in this firmware");
                 vol.copyFile(voiced, new File(dest, "voiced"), p);
-                if (b.key.equals("ios7")) {
-                    // iOS 7 is only an engine for the Mavericks voices: its own voices aren't wanted
-                    File tr = new File(dest, "TTSResources");
-                    for (Hfs.Entry k : vol.children(res)) {
-                        if (k.name.contains("/") || k.name.startsWith(".")) continue;
-                        if (!k.dir) vol.copyFile(k, new File(tr, k.name), p);
-                        else if (k.name.equals("common")) vol.copyTree(k, new File(tr, k.name), p);
-                    }
-                } else {
-                    // only the languages wanted (Get the voices, Languages to get)
-                    java.util.Set<String> wanted = Languages.wanted(c);
-                    File tr = new File(dest, "TTSResources");
-                    for (Hfs.Entry k : vol.children(res)) {
-                        if (k.name.contains("/") || k.name.startsWith(".")) continue;
-                        if (!k.dir) vol.copyFile(k, new File(tr, k.name), p);
-                        else if (Languages.isWanted(k.name, wanted)) vol.copyTree(k, new File(tr, k.name), p);
-                    }
+                // only the languages wanted (Get the voices, Languages to get)
+                java.util.Set<String> wanted = Languages.wanted(c);
+                File tr = new File(dest, "TTSResources");
+                for (Hfs.Entry k : vol.children(res)) {
+                    if (k.name.contains("/") || k.name.startsWith(".")) continue;
+                    if (!k.dir) vol.copyFile(k, new File(tr, k.name), p);
+                    else if (Languages.isWanted(k.name, wanted)) vol.copyTree(k, new File(tr, k.name), p);
                 }
                 File fin = new File(voices, b.key);
                 deleteTree(fin);

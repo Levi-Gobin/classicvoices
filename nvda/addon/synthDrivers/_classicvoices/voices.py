@@ -5,9 +5,12 @@ import json
 import os
 import re
 
-# "ios70" is iOS 7.0.6 (its own engine); "ios7" is 7.1.2, only an engine
-# for the Mavericks compacts.
-IOS_BUILDS = (("ios3", "iOS 3"), ("ios4", "iOS 4"), ("ios5", "iOS 5"), ("ios6", "iOS 6"), ("ios70", "iOS 7"))
+# "ios70" is iOS 7.0.6 (its own engine); "ios7" is 7.1.2 ("iOS 7.1", whose
+# engine also runs the Siri voices and the Mavericks compacts) and "ios10" is
+# 10.3.4 (also the Mavericks premium voices): their own voices are listed when
+# they were imported with them.
+IOS_BUILDS = (("ios3", "iOS 3"), ("ios4", "iOS 4"), ("ios5", "iOS 5"), ("ios6", "iOS 6"), ("ios70", "iOS 7"),
+              ("ios7", "iOS 7.1"), ("ios10", "iOS 10"))
 ENHANCED_BUILDS = (("ios5", "iOS 5"), ("ios6", "iOS 6"), ("ios70", "iOS 7"))
 MAC_ERAS = (("mac107", "Lion"), ("mac108", "Mountain Lion"), ("mac109", "Mavericks"))
 # Either iOS 7 engine runs the Mavericks compacts: 7.1.2's when it was
@@ -92,6 +95,14 @@ def has_engine(voices_root, build):
     if isinstance(build, tuple):
         return any(has_engine(voices_root, b) for b in build)
     return os.path.isfile(os.path.join(voices_root, build, "voiced"))
+
+
+def has_voices(voices_root, build):
+    """Whether a firmware's own voices were imported with its engine (7.1.2 and 10.3.4 used to be engines only)."""
+    return os.path.isfile(os.path.join(voices_root, build, "TTSResources", "en-US", "broker.hdr")) or any(
+        os.path.isfile(os.path.join(voices_root, build, "TTSResources", d, "broker.hdr"))
+        for d in (os.listdir(os.path.join(voices_root, build, "TTSResources"))
+                  if os.path.isdir(os.path.join(voices_root, build, "TTSResources")) else []))
 
 
 class Voice:

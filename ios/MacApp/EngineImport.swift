@@ -54,7 +54,14 @@ enum EngineImport {
     typealias Progress = (_ message: String?, _ fraction: Double?) -> Void
 
     static func isImported(_ build: String, in root: URL) -> Bool {
-        FileManager.default.fileExists(atPath: root.appendingPathComponent(build).appendingPathComponent("voiced").path)
+        let dir = root.appendingPathComponent(build)
+        guard FileManager.default.fileExists(atPath: dir.appendingPathComponent("voiced").path) else { return false }
+        // 7.1.2 and 10.3.4 were imported as engines only before they were versions of their own: again, for
+        // their voices
+        if build == "ios7" || build == "ios10" {
+            return FileManager.default.fileExists(atPath: dir.appendingPathComponent("TTSResources/en-US/broker.hdr").path)
+        }
+        return true
     }
 
     /// Streams one firmware's root filesystem from Apple and imports its engine
@@ -171,7 +178,8 @@ enum EngineImport {
         progress("Copying the \(fw.name) engine and voices", nil)
         if fw.build == "ios10" {
             let bundle = "System/Library/TTSPlugins/TTSSpeechBundle.speechbundle/"
-            let files = try vol.files { $0.hasPrefix(bundle) }
+            let res = "System/Library/PrivateFrameworks/VoiceServices.framework/TTSResources/"
+            let files = try vol.files { $0.hasPrefix(bundle) || $0.hasPrefix(res) }
             guard let engine = files.first(where: { $0.path == bundle + "TTSSpeechBundle" }) else {
                 throw ImportError("The iOS 10 speech engine isn't in the firmware.")
             }
@@ -182,6 +190,14 @@ enum EngineImport {
                 if !n.contains("/"), n.hasPrefix("phonemeMap-"), n.hasSuffix(".json") {
                     try copy(vol, f, to: part.appendingPathComponent("phonemeMaps").appendingPathComponent(n))
                 }
+            }
+            // iOS 10's own voices, which VoiceServices still keeps
+            let voices = files.filter { $0.path.hasPrefix(res) && !$0.path.hasPrefix(res + "Tones/") }
+            for (n, f) in voices.enumerated() {
+                let rel = String(f.path.dropFirst(res.count))
+                if rel.split(separator: "/").contains(where: { $0.hasPrefix(".") || $0 == ".." }) { continue }
+                try copy(vol, f, to: part.appendingPathComponent("TTSResources").appendingPathComponent(rel))
+                progress(nil, Double(n + 1) / Double(voices.count))
             }
         } else {
             let fwDir = "System/Library/PrivateFrameworks/VoiceServices.framework/"
@@ -194,8 +210,6 @@ enum EngineImport {
             let voices = files.filter { $0.path.hasPrefix(res) }
             for (n, f) in voices.enumerated() {
                 let rel = String(f.path.dropFirst(res.count))
-                // iOS 7.1.2 is only the engine for the Siri and Mavericks voices
-                if fw.build == "ios7", !rel.hasPrefix("common/") { continue }
                 if rel.split(separator: "/").contains(where: { $0.hasPrefix(".") || $0 == ".." }) { continue }
                 try copy(vol, f, to: part.appendingPathComponent("TTSResources").appendingPathComponent(rel))
                 progress(nil, Double(n + 1) / Double(voices.count))
