@@ -12,6 +12,17 @@ import Foundation
 /// `$1`-style groups, `\xHH` and `\\` escapes in the replacement, and the
 /// flags `i` and `m`.
 final class PronunciationRules: @unchecked Sendable {
+    /// One rule as an editor lists it (ports/host/cv_rules.h: the same ids and lists as the other platforms).
+    struct Info: Identifiable, Hashable {
+        let file: String         // its file's name in the person's lists ("en-US/user_rules.txt")
+        let ruleID: String       // ruleID(...), with "#2", "#3" for repeats within the file
+        let pattern: String
+        let replacement: String  // as meant (unescaped)
+        let caseless: Bool
+        var off: Bool
+        var id: String { file + "|" + ruleID }
+    }
+    private(set) var infos: [Info] = []
     private let patterns: [String]
     private let options: [NSRegularExpression.Options]
     private let templates: [String]
@@ -25,7 +36,8 @@ final class PronunciationRules: @unchecked Sendable {
 
     var count: Int { patterns.count }
 
-    private init(_ rules: [(pattern: String, options: NSRegularExpression.Options, template: String)]) {
+    private init(_ rules: [Parsed], infos: [Info] = []) {
+        self.infos = infos
         patterns = rules.map(\.pattern)
         options = rules.map(\.options)
         templates = rules.map(\.template)
@@ -67,6 +79,7 @@ final class PronunciationRules: @unchecked Sendable {
         mark(text, &marks)
         var s = text
         for i in 0..<n where marks[i] != 0 {
+            if i < infos.count && infos[i].off { continue }  // turned off by the person
             guard let re = regex(i) else { continue }
             let out = re.stringByReplacingMatches(in: s, range: NSRange(s.startIndex..., in: s), withTemplate: templates[i])
             if out != s {
@@ -77,8 +90,9 @@ final class PronunciationRules: @unchecked Sendable {
         return s
     }
 
-    static func parse(_ text: String) -> [(pattern: String, options: NSRegularExpression.Options, template: String)] {
-        var out: [(pattern: String, options: NSRegularExpression.Options, template: String)] = []
+    typealias Parsed = (pattern: String, options: NSRegularExpression.Options, template: String, replacement: String)
+    static func parse(_ text: String) -> [Parsed] {
+        var out: [Parsed] = []
         for raw in text.split(whereSeparator: \.isNewline) {
             let line = raw.trimmingCharacters(in: .whitespaces)
             guard line.hasPrefix("/"), let arrow = line.range(of: "-->") else { continue }
@@ -93,9 +107,53 @@ final class PronunciationRules: @unchecked Sendable {
             if flags.contains("i") { options.insert(.caseInsensitive) }
             if flags.contains("m") { options.insert(.anchorsMatchLines) }
             let replacement = unescape(String(right.dropFirst().dropLast()))
-            out.append((pattern, options, template(replacement)))
+            out.append((pattern, options, template(replacement), replacement))
         }
         return out
+    }
+
+    /// A rule's id: 16 hex digits of 64-bit FNV-1a over pattern, 0x1F, replacement (as meant), 0x1F, "i" or "".
+    static func ruleID(pattern: String, replacement: String, caseless: Bool) -> String {
+        var h: UInt64 = 0xcbf29ce484222325
+        func add(_ b: UInt8) { h ^= UInt64(b); h = h &* 0x100000001b3 }
+        for (k, part) in [pattern, replacement, caseless ? "i" : ""].enumerated() {
+            if k > 0 { add(0x1F) }
+            for b in part.utf8 { add(b) }
+        }
+        return String(format: "%016llx", h)
+    }
+
+    /// The person's lists of rules turned off: Dictionaries/Mine/<file>.disabled (everywhere) and
+    /// Mine/<voice key, / as _>/<file>.disabled (that voice).
+    static func disabledURL(file: String, voiceKey: String?) -> URL? {
+        guard let mine = DictionaryStore.mine else { return nil }
+        if let v = voiceKey { return mine.appendingPathComponent(v.replacingOccurrences(of: "/", with: "_")).appendingPathComponent(file + ".disabled") }
+        return mine.appendingPathComponent(file + ".disabled")
+    }
+
+    static func disabledIDs(file: String, voiceKey: String?) -> [String: String] {
+        guard let url = disabledURL(file: file, voiceKey: voiceKey),
+              let t = try? String(contentsOf: url, encoding: .utf8) else { return [:] }
+        var out: [String: String] = [:]
+        for line in t.split(whereSeparator: \.isNewline) where !line.hasPrefix("#") {
+            let f = line.split(separator: "\t", maxSplits: 1)
+            if let id = f.first { out[String(id)] = f.count > 1 ? String(f[1]) : "" }
+        }
+        return out
+    }
+
+    /// Turns a rule off or on again, everywhere (voiceKey nil) or for one voice.
+    static func setOff(_ info: Info, _ off: Bool, voiceKey: String?) {
+        guard let url = disabledURL(file: info.file, voiceKey: voiceKey) else { return }
+        var ids = disabledIDs(file: info.file, voiceKey: voiceKey)
+        ids[info.ruleID] = off ? info.pattern : nil
+        let fm = FileManager.default
+        if ids.isEmpty { try? fm.removeItem(at: url) } else {
+            try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let text = "# Pronunciation rules turned off: id TAB pattern\n" + ids.sorted { $0.key < $1.key }.map { "\($0.key)\t\($0.value)" }.joined(separator: "\n") + "\n"
+            try? text.write(to: url, atomically: true, encoding: .utf8)
+        }
+        lock.lock(); cache = [:]; lock.unlock()
     }
 
     /// C-style escapes in the file's replacement strings.
@@ -152,7 +210,8 @@ final class PronunciationRules: @unchecked Sendable {
     /// (same format), downloaded or bundled. nil when it had none: some
     /// languages and Mac voices shipped without, and MacinTalk never had any.
     static func rules(forVoiceKey key: String) -> PronunciationRules? {
-        file(forVoiceKey: key).flatMap { rules(files: [$0]) }
+        let language = VoiceCatalog.entry(forKey: key)?.language ?? String(key.split(separator: "/").last ?? "")
+        return file(forVoiceKey: key).flatMap { rules(files: [($0, fileName(forVoiceKey: key, language: language))], voiceKey: key) }
     }
 
     /// What a voice speaks with, by its two switches: its own rules (when
@@ -163,26 +222,58 @@ final class PronunciationRules: @unchecked Sendable {
     /// place. nil when neither applies.
     static func rules(forVoiceKey key: String, identifier: String, language: String,
                       settings: SpeechSettings) -> PronunciationRules? {
-        var files: [URL] = []
-        if settings.rulesEnabled(identifier), let own = file(forVoiceKey: key) { files.append(own) }
+        var files: [(url: URL, name: String)] = []
+        if settings.rulesEnabled(identifier), let own = file(forVoiceKey: key) {
+            files.append((own, fileName(forVoiceKey: key, language: language)))
+        }
         if let pack = newerPack(forVoiceKey: key, identifier: identifier, language: language, settings: settings) {
             let dir = URL(fileURLWithPath: pack)
-            files += ["vocalizer-override-rules.txt", "vocalizer-user-rules.txt"].map { dir.appendingPathComponent($0) }
+            files += ["vocalizer-override-rules.txt", "vocalizer-user-rules.txt"].map {
+                (dir.appendingPathComponent($0), "pack-\(dir.lastPathComponent)/\($0)")
+            }
         }
-        return files.isEmpty ? nil : rules(files: files)
+        return files.isEmpty ? nil : rules(files: files, voiceKey: key)
     }
 
-    /// One set from the files that exist, in order; cached by the files used.
-    private static func rules(files: [URL]) -> PronunciationRules? {
-        let id = files.map(\.path).joined(separator: "\n")
+    /// One set from the files that exist, in order, each with its name in the person's lists; rules they turned
+    /// off (everywhere, or for voiceKey) are kept but skipped. Cached by the files and the lists' dates.
+    private static func rules(files: [(url: URL, name: String)], voiceKey: String?) -> PronunciationRules? {
+        func stamp(_ u: URL?) -> String {
+            guard let u, let a = try? FileManager.default.attributesOfItem(atPath: u.path) else { return "-" }
+            return "\((a[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0):\(a[.size] as? Int ?? 0)"
+        }
+        let id = files.map { f in
+            "\(f.url.path)|\(stamp(disabledURL(file: f.name, voiceKey: nil)))|\(stamp(voiceKey.flatMap { disabledURL(file: f.name, voiceKey: $0) }))"
+        }.joined(separator: "\n")
         lock.lock()
         if let hit = cache[id] { lock.unlock(); return hit }
         lock.unlock()
-        let texts = files.compactMap { try? String(contentsOf: $0, encoding: .utf8) }
-        guard !texts.isEmpty else { return nil }
-        let parsed = PronunciationRules(text: texts.joined(separator: "\n"))
+        var all: [Parsed] = [], infos: [Info] = []
+        for f in files {
+            guard let text = try? String(contentsOf: f.url, encoding: .utf8) else { continue }
+            let off = disabledIDs(file: f.name, voiceKey: nil).merging(voiceKey.map { disabledIDs(file: f.name, voiceKey: $0) } ?? [:]) { a, _ in a }
+            var seen: [String: Int] = [:]
+            for r in parse(text) {
+                let caseless = r.options.contains(.caseInsensitive)
+                let base = ruleID(pattern: r.pattern, replacement: r.replacement, caseless: caseless)
+                seen[base, default: 0] += 1
+                let rid = seen[base]! > 1 ? "\(base)#\(seen[base]!)" : base
+                all.append(r)
+                infos.append(Info(file: f.name, ruleID: rid, pattern: r.pattern, replacement: r.replacement, caseless: caseless,
+                                  off: off[rid] != nil))
+            }
+        }
+        guard !all.isEmpty else { return nil }
+        let parsed = PronunciationRules(all, infos: infos)
         lock.lock(); cache[id] = parsed; lock.unlock()
         return parsed
+    }
+
+    /// A voice's own rule file's name in the person's lists (cv_rules_file_name): "<language>/user_rules.txt" for
+    /// an iOS release's, "<era>_<voice>/user_rules.dat" for a Mac OS X voice's.
+    static func fileName(forVoiceKey key: String, language: String) -> String {
+        if key.hasPrefix("mac") { return key.replacingOccurrences(of: "/", with: "_") + "/user_rules.dat" }
+        return "\(language)/user_rules.txt"
     }
 
     private static func file(forVoiceKey key: String) -> URL? {
