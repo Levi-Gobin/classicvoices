@@ -12,7 +12,10 @@
 #include <sys/stat.h>
 
 static const struct { const char *build, *label; } kIos[] = {
-    {"ios3", "iOS 3"}, {"ios4", "iOS 4"}, {"ios5", "iOS 5"}, {"ios6", "iOS 6"}, {"ios70", "iOS 7"}};
+    {"ios3", "iOS 3"}, {"ios4", "iOS 4"}, {"ios5", "iOS 5"}, {"ios6", "iOS 6"}, {"ios70", "iOS 7"},
+    // iOS 7.1 (7.1.2: its engine also runs the Siri and Mavericks compact voices) and iOS 10 (10.3.4: also the
+    // Mavericks premium voices); each has its own voices only when they were imported with it
+    {"ios7", "iOS 7.1"}, {"ios10", "iOS 10"}};
 static const struct { const char *era, *label, *compact_engine, *premium_engine; } kMac[] = {
     {"mac107", "Lion", "ios6", "ios6"},
     {"mac108", "Mountain Lion", "ios6", "ios6"},
@@ -229,8 +232,8 @@ size_t cv_scan_voices(const char *voices_root, const char *downloads_root, CvVoi
             v->quality = 2;
             v->female = female_name(name);
             // iOS 5 and 6 enhanced voices can't change pitch: their compact
-            // voice speaks pitched text (iOS 7's engine changes it itself)
-            if (!strcmp(kIos[b].build, "ios70")) continue;
+            // voice speaks pitched text (iOS 7's and 10's engines change it themselves)
+            if (strcmp(kIos[b].build, "ios5") && strcmp(kIos[b].build, "ios6")) continue;
             char compact[1300];
             snprintf(compact, sizeof compact, "%s/%s/TTSResources/%s/broker.hdr", voices_root, kIos[b].build, langs[i]);
             if (is_file(compact)) snprintf(v->fallback, sizeof v->fallback, "%s/%s", kIos[b].build, langs[i]);
@@ -364,12 +367,12 @@ const CvVoice *cv_find_voice(const CvVoice *v, size_t n, const char *name_or_key
     return NULL;
 }
 
-// The order voices are listed in: by language, voice, release (iOS 3-7,
-// Siri, Lion, Mountain Lion, Mavericks), then compact, enhanced, premium.
+// The order voices are listed in: by language, voice, release (iOS 3-7, 7.1,
+// 10, Siri, Lion, Mountain Lion, Mavericks), then compact, enhanced, premium.
 static const CvVoice *g_order_v;
 
 static int release_rank(const char *key) {
-    static const char *order[] = {"ios3", "ios4", "ios5", "ios6", "ios70", "siri7", "mac107", "mac108", "mac109"};
+    static const char *order[] = {"ios3", "ios4", "ios5", "ios6", "ios70", "ios7", "ios10", "siri7", "mac107", "mac108", "mac109"};
     size_t bl = strcspn(key, "/");
     if (bl && key[bl - 1] == 'e' && !strncmp(key, "ios", 3)) bl--;  // "ios6e": the iOS 6 release
     for (size_t i = 0; i < sizeof order / sizeof order[0]; i++)
