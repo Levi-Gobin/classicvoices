@@ -36,6 +36,11 @@ struct MobileDictionariesTab: View {
         NavigationStack {
             List {
                 Section {
+                    NavigationLink("Pronunciation Rules") { RulesEditor() }
+                } footer: {
+                    Text("Apple's rules each voice applies to the text; turn single rules off.")
+                }
+                Section {
                     Picker("Dictionary", selection: Binding(get: { file }, set: { chosenFile = $0; reload() })) {
                         ForEach(files, id: \.self) { Text(DictionariesTab.fileTitle($0)).tag($0) }
                     }

@@ -10,6 +10,7 @@ enum DictRoute: Hashable {
     case entry(String, String?)  // file, entry key (nil: a new one)
     case phonemes
     case source
+    case rules  // Apple's pronunciation rules, one switch each (RulesEditor)
 }
 
 /// What the entry page edits; the sound list writes into it.
@@ -207,6 +208,7 @@ struct DictionariesTab: View {
         case .entry(_, let key): key == nil ? "New entry" : (draft.pattern.isEmpty ? "Entry" : draft.pattern)
         case .phonemes: "Insert Phoneme"
         case .source: "Source"
+        case .rules: "Pronunciation Rules"
         }
     }
 
@@ -228,6 +230,7 @@ struct DictionariesTab: View {
         case .entry(let f, let key)?: EntryPage(file: f, key: key, draft: draft, voices: voices(for: f), open: open,
                                                done: { lastOpened = draft.savedKey ?? lastOpened; refresh += 1; back() })
         case .phonemes?: PhonemePage(draft: draft, done: back)
+        case .rules?: RulesEditor()
         case .source?: SourcePage(done: { refresh += 1; back() })
         }
     }
@@ -258,6 +261,7 @@ struct DictionariesTab: View {
             }
             PageSection(nil) {
                 OpenButton(title: "Publishing", detail: Self.publishingDetail) { DictionaryPublisher.shared.open() }
+                OpenButton(title: "Pronunciation Rules", detail: "Apple's rules each voice applies; turn single rules off") { open(.rules) }
             }
             PageSection("Where they come from") {
                 OpenButton(title: "Source", detail: "github.com/\(src.repo), branch \(src.branch)") { open(.source) }
