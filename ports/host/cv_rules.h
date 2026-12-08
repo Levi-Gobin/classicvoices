@@ -39,6 +39,21 @@ const CvRules *cv_rules_for_voice_pack(const char *voices_root, const char *down
 const char *cv_rules_pack_dir(const char *data_root, const char *voice_key, const char *language, char *out,
                               size_t cap);
 
+// Turning single rules off (an editor's switches): every rule has an id, cv_rule_id: 16 hex digits of 64-bit
+// FNV-1a over pattern, 0x1F, the replacement as meant (unescaped), 0x1F, "i" or "" (case-insensitive), with
+// "#2", "#3" for repeats within a file. The ids a person turned off are listed in
+// <data>/Dictionaries/Mine/<file name>.disabled (everywhere) and Mine/<voice key, / as _>/<file name>.disabled
+// (that voice), "id TAB pattern" a line; a rule listed there is skipped. File names: cv_rules_file_name for a
+// voice's own rules, "pack-<language>/vocalizer-user-rules.txt" and "pack-<language>/vocalizer-override-rules.txt"
+// for the newer packs. Eaglion reads the same lists.
+void cv_rule_id(const char *pattern, const char *replacement, int caseless, char out[17]);
+void cv_rules_file_name(const char *voice_key, const char *language, char *out, size_t cap);
+// Every rule of a set in order, with its file's name, id, pattern, replacement (as meant), case and whether it's
+// off; returns how many.
+size_t cv_rules_list(const CvRules *rs, void (*each)(void *ctx, const char *file, const char *id, const char *pattern,
+                                                     const char *replacement, int caseless, int off),
+                     void *ctx);
+
 // A malloc'd copy of text with the rules applied (text itself if rules is NULL).
 char *cv_rules_apply(const CvRules *rules, const char *text);
 

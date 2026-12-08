@@ -2,6 +2,7 @@
 #include "vxrules.h"
 
 #include <ctype.h>
+#include <sys/stat.h>
 #include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -78,6 +79,10 @@ typedef struct {
     pcre2_code *re;  // compiled the first time the rule is needed
     int bad;         // didn't compile
     char *repl;      // PCRE2 replacement: $1 groups, $$ for a literal $
+    char *lit;       // the replacement as the file meant it (unescaped), for listing
+    char id[24];     // cv_rule_id (with "#2", "#3" for repeats within its file)
+    int file;        // which file of the set it came from
+    int off;         // turned off by the person (<file>.disabled)
 } Rule;
 
 // Thousands of rules for some languages: each is compiled only when the
@@ -88,10 +93,12 @@ struct CvRules {
     size_t n;
     VxRuleIndex *index;
     pthread_mutex_t mu;  // compiling
+    char fname[4][200];  // each file's name in the person's lists (cv_rules_file_name)
 };
 
 static pcre2_code *rule_code(CvRules *rs, size_t i) {
     Rule *r = &rs->r[i];
+    if (r->off) return NULL;  // turned off: never run
     pthread_mutex_lock(&rs->mu);
     if (!r->re && !r->bad) {
         int err;
@@ -151,10 +158,29 @@ static char *template(const char *s) {
     return o;
 }
 
-static CvRules *parse(const char *text) {
+// A rule's id: 16 hex digits of 64-bit FNV-1a over pattern, 0x1F, the replacement as meant (unescaped), 0x1F,
+// "i" for a case-insensitive rule or nothing. Stable across releases and file edits that keep the rule; the
+// same rule in another file or release has the same id (shared with Eaglion's rule lists).
+void cv_rule_id(const char *pattern, const char *replacement, int caseless, char out[17]) {
+    uint64_t h = 0xcbf29ce484222325ull;
+    const char *parts[3] = {pattern, replacement, caseless ? "i" : ""};
+    for (int k = 0; k < 3; k++) {
+        if (k) { h ^= 0x1F; h *= 0x100000001b3ull; }
+        for (const unsigned char *c = (const unsigned char *)parts[k]; *c; c++) { h ^= *c; h *= 0x100000001b3ull; }
+    }
+    snprintf(out, 17, "%016llx", (unsigned long long)h);
+}
+
+static CvRules *rules_alloc(void) {
     CvRules *rs = calloc(1, sizeof *rs);
     rs->index = vx_rule_index_new();
     pthread_mutex_init(&rs->mu, NULL);
+    return rs;
+}
+
+// The rules of one file's text, added to rs as file number `file`.
+static void parse_into(CvRules *rs, const char *text, int file) {
+    size_t first = rs->n;
     const char *p = text;
     while (*p) {
         const char *eol = strpbrk(p, "\r\n");
@@ -195,12 +221,17 @@ static CvRules *parse(const char *text) {
             r->opts = opts;
             r->repl = template(lit);
             vx_rule_index_add(rs->index, (uint32_t)rs->n, r->pat, (opts & PCRE2_CASELESS) != 0);
+            r->lit = lit;
+            r->file = file;
+            cv_rule_id(r->pat, lit, (opts & PCRE2_CASELESS) != 0, r->id);
+            int seen = 1;  // a repeat within the file: "#2", "#3"
+            for (size_t j = first; j < rs->n; j++)
+                if (!strncmp(rs->r[j].id, r->id, 16)) seen++;
+            if (seen > 1) snprintf(r->id + 16, sizeof r->id - 16, "#%d", seen);
             rs->n++;
-            free(lit);
         }
         free(line);
     }
-    return rs;
 }
 
 char *cv_rules_apply(const CvRules *rules, const char *text) {
@@ -369,7 +400,7 @@ size_t cv_rules_count(const CvRules *rs) { return rs ? rs->n : 0; }
 
 // ---------------------------------------------------------------- per voice
 
-typedef struct { char path[1200 * 4]; CvRules *rules; } Cached;  // path: the files, "|"-separated
+typedef struct { char path[1200 * 6]; CvRules *rules; } Cached;  // path: the files, "|"-separated
 static Cached *g_cache;
 static size_t g_ncache;
 
@@ -387,29 +418,70 @@ static char *slurp(const char *path) {
     return buf;
 }
 
-// The rules of several files, in order, as one set (cached by their paths).
-// NULL when none of them exists.
-static CvRules *load_files(const char *const *paths, int n) {
-    char key[1200 * 4] = "";
+// The ids a "<name>.disabled" list turns off ("id TAB pattern" a line, '#' comments), appended to *ids
+// (NUL-separated); its date and size go into key, so a changed list makes a new set.
+static void read_disabled(const char *path, char **ids, size_t *len, char *key, size_t keycap) {
+    struct stat st;
+    if (stat(path, &st) != 0) return;
+    char stamp[64];
+    snprintf(stamp, sizeof stamp, "%lld:%lld|", (long long)st.st_mtime, (long long)st.st_size);
+    strncat(key, stamp, keycap - strlen(key) - 1);
+    char *t = slurp(path);
+    if (!t) return;
+    char *save = NULL;
+    for (char *line = strtok_r(t, "\r\n", &save); line; line = strtok_r(NULL, "\r\n", &save)) {
+        while (isspace((unsigned char)*line)) line++;
+        if (!*line || *line == '#') continue;
+        size_t k = strcspn(line, "\t ");
+        *ids = realloc(*ids, *len + k + 1);
+        memcpy(*ids + *len, line, k);
+        (*ids)[*len + k] = 0;
+        *len += k + 1;
+    }
+    free(t);
+}
+
+// The rules of several files, in order, as one set (cached by their paths and the person's lists). names[i]:
+// file i's name in those lists ("en-US/user_rules.txt"); rules a list names are kept but turned off: Mine/<name>.disabled
+// (everywhere) and Mine/<voice_dir>/<name>.disabled (that voice only), mine = <data>/Dictionaries/Mine (NULL: none).
+// NULL when none of the files exists.
+static CvRules *load_files(const char *const *paths, const char *const *names, int n, const char *mine,
+                           const char *voice_dir) {
+    char key[1200 * 6] = "";
+    char *ids[4] = {0};
+    size_t idlen[4] = {0};
     for (int i = 0; i < n; i++) {
         strncat(key, paths[i], sizeof key - strlen(key) - 2);
         strncat(key, "|", sizeof key - strlen(key) - 1);
+        if (mine && names[i] && i < 4) {
+            char dp[1500];
+            snprintf(dp, sizeof dp, "%s/%s.disabled", mine, names[i]);
+            read_disabled(dp, &ids[i], &idlen[i], key, sizeof key);
+            if (voice_dir && *voice_dir) {
+                snprintf(dp, sizeof dp, "%s/%s/%s.disabled", mine, voice_dir, names[i]);
+                read_disabled(dp, &ids[i], &idlen[i], key, sizeof key);
+            }
+        }
     }
     for (size_t i = 0; i < g_ncache; i++)
-        if (!strcmp(g_cache[i].path, key)) return g_cache[i].rules;
-    char *all = NULL;
-    size_t len = 0;
+        if (!strcmp(g_cache[i].path, key)) {
+            for (int k = 0; k < 4; k++) free(ids[k]);
+            return g_cache[i].rules;
+        }
+    CvRules *r = NULL;
     for (int i = 0; i < n; i++) {
         char *t = slurp(paths[i]);
         if (!t) continue;
-        size_t k = strlen(t);
-        all = realloc(all, len + k + 1);
-        memcpy(all + len, t, k + 1);
-        len += k;
+        if (!r) r = rules_alloc();
+        size_t first = r->n;
+        if (i < 4 && names[i]) snprintf(r->fname[i], sizeof r->fname[i], "%s", names[i]);
+        parse_into(r, t, i);
         free(t);
+        for (size_t j = first; i < 4 && j < r->n; j++)
+            for (size_t o = 0; o < idlen[i]; o += strlen(ids[i] + o) + 1)
+                if (!strcmp(ids[i] + o, r->r[j].id)) { r->r[j].off = 1; break; }
     }
-    CvRules *r = all ? parse(all) : NULL;
-    free(all);
+    for (int k = 0; k < 4; k++) free(ids[k]);
     g_cache = realloc(g_cache, (g_ncache + 1) * sizeof *g_cache);
     snprintf(g_cache[g_ncache].path, sizeof g_cache[g_ncache].path, "%s", key);
     g_cache[g_ncache++].rules = r;
@@ -448,26 +520,69 @@ static int era_file(const char *voices_root, const char *downloads_root, const c
     return exists(out);
 }
 
+// The name a rule file goes by in the person's lists (Mine/<name>.disabled): "<language>/user_rules.txt" for an
+// iOS release's (the same list for every release), "<era>_<voice>/user_rules.dat" for a Mac OS X voice's.
+void cv_rules_file_name(const char *voice_key, const char *language, char *out, size_t cap) {
+    if (voice_key && !strncmp(voice_key, "mac", 3)) {
+        snprintf(out, cap, "%s/user_rules.dat", voice_key);
+        char *slash = strchr(out, '/');
+        if (slash && strchr(slash + 1, '/')) *slash = '_';
+    } else {
+        snprintf(out, cap, "%s/user_rules.txt", language ? language : "");
+    }
+}
+
 const CvRules *cv_rules_for_voice_pack(const char *voices_root, const char *downloads_root, const char *voice_key,
                                        const char *language, int own, const char *pack_dir) {
-    char era[1200], user[1300], over[1300];
-    const char *paths[3];
+    char era[1200], user[1300], over[1300], n_era[200], n_user[200], n_over[200];
+    const char *paths[3], *names[3];
     int n = 0;
-    if (own && era_file(voices_root, downloads_root, voice_key, language, era, sizeof era)) paths[n++] = era;
+    if (own && era_file(voices_root, downloads_root, voice_key, language, era, sizeof era)) {
+        cv_rules_file_name(voice_key, language, n_era, sizeof n_era);
+        names[n] = n_era;
+        paths[n++] = era;
+    }
     if (pack_dir && *pack_dir && strncmp(voice_key ? voice_key : "", "mt", 2)) {
         // The engine runs the rule set loaded last first: iOS 12 loaded the
         // overrides last, so they come before the user rules (checked: the
         // same audio as with both loaded into the engine).
+        const char *base = strrchr(pack_dir, '/');
+        base = base ? base + 1 : pack_dir;
         snprintf(user, sizeof user, "%s/vocalizer-user-rules.txt", pack_dir);
         snprintf(over, sizeof over, "%s/vocalizer-override-rules.txt", pack_dir);
+        snprintf(n_over, sizeof n_over, "pack-%s/vocalizer-override-rules.txt", base);
+        snprintf(n_user, sizeof n_user, "pack-%s/vocalizer-user-rules.txt", base);
+        names[n] = n_over;
         paths[n++] = over;
+        names[n] = n_user;
         paths[n++] = user;
     }
     if (!n) return NULL;
+    // the person's lists: <data>/Dictionaries/Mine, the data folder being the one that holds Voices
+    char mine[1200], vdir[200];
+    snprintf(mine, sizeof mine, "%s", voices_root ? voices_root : "");
+    char *last = strrchr(mine, '/');
+    if (last) snprintf(last, sizeof mine - (size_t)(last - mine), "/Dictionaries/Mine");
+    snprintf(vdir, sizeof vdir, "%s", voice_key ? voice_key : "");
+    for (char *c = vdir; *c; c++) if (*c == '/') *c = '_';
     pthread_mutex_lock(&g_mu);
-    const CvRules *out = load_pcre() ? load_files(paths, n) : NULL;
+    const CvRules *out = load_pcre() ? load_files(paths, names, n, last ? mine : NULL, vdir) : NULL;
     pthread_mutex_unlock(&g_mu);
     return out;
+}
+
+// The rules a voice's set holds, in order, for an editor: each with its file's list name, id, pattern, the
+// replacement as meant, whether it's case-insensitive, and whether it's turned off. Returns the count.
+size_t cv_rules_list(const CvRules *rs, void (*each)(void *ctx, const char *file, const char *id, const char *pattern,
+                                                     const char *replacement, int caseless, int off),
+                     void *ctx) {
+    if (!rs) return 0;
+    for (size_t i = 0; i < rs->n; i++) {
+        const Rule *r = &rs->r[i];
+        if (each) each(ctx, r->file >= 0 && r->file < 4 ? rs->fname[r->file] : "", r->id, r->pat, r->lit ? r->lit : "",
+                       (r->opts & PCRE2_CASELESS) != 0, r->off);
+    }
+    return rs->n;
 }
 
 const CvRules *cv_rules_for_voice(const char *voices_root, const char *downloads_root, const char *voice_key,
