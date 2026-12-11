@@ -86,6 +86,9 @@ final class Downloads {
     // firmware their common files come from (Firmware.MAC_COMMON)
     private static final String[][] ERAS = {{"mac107", "Lion", "ios5", "ios6"},
             {"mac108", "Mountain Lion", "ios6", Library.IOS7}, {"mac109", "Mavericks", Library.IOS7}};
+    /** Yosemite to Sierra: their packages run on iOS 10's engine with Mavericks' common data (no compacts download). */
+    private static final String[][] LATER_ERAS = {{"mac1010", "Yosemite", "ios10", Library.IOS7},
+            {"mac1011", "El Capitan", "ios10", Library.IOS7}, {"mac1012", "Sierra", "ios10", Library.IOS7}};
 
     /** What can be downloaded now (engine present, not installed yet). */
     static List<Item> available(Context c) throws IOException {
@@ -130,6 +133,7 @@ final class Downloads {
                 String era = v.getString("era");
                 String[] info = null;
                 for (String[] x : ERAS) if (x[0].equals(era)) info = x;
+                for (String[] x : LATER_ERAS) if (x[0].equals(era)) info = x;
                 if (info == null || !Languages.isWanted(v.optString("locale"), wanted)) continue;
                 if (new File(dl, era + "/" + v.getString("name") + "/broker.hdr").isFile()) continue;
                 String label = v.getString("name") + " (Mac OS X " + info[1] + ", " + v.optString("locale") + ")";
@@ -139,7 +143,8 @@ final class Downloads {
                     if (!Library.firmwareImported(c, info[f])) it.needs.add(Library.suggested(info[f]));
                 }
                 // firmware here but not the common files: an import assembles them
-                if (it.needs.isEmpty() && !new File(voices, era + "/common").isDirectory()) continue;
+                String common = era.startsWith("mac101") ? "mac109" : era;
+                if (it.needs.isEmpty() && !new File(voices, common + "/common").isDirectory()) continue;
                 out.add(it);
             }
             // the compacts each Mac OS X release installed with the system: one download per release

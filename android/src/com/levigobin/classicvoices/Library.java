@@ -54,6 +54,9 @@ final class Library {
         new Version("mac107", "Lion", "10.7", true, "ios5", "ios6"),
         new Version("mac108", "Mountain Lion", "10.8", true, "ios6", IOS7),
         new Version("mac109", "Mavericks", "10.9", true, IOS7, "ios10"),
+        new Version("mac1010", "Yosemite", "10.10", true, IOS7, "ios10"),
+        new Version("mac1011", "El Capitan", "10.11", true, IOS7, "ios10"),
+        new Version("mac1012", "Sierra", "10.12", true, IOS7, "ios10"),
     };
 
     static Version version(String id) {
@@ -119,6 +122,9 @@ final class Library {
             } else if (build.startsWith("siri")) {  // a later release's unchanged voices are the earlier download
                 out.add(new Item(v.key, version(build), v.voice, rest.endsWith("Compact") ? "compact" : "enhanced",
                         v.language, false, true, folderSize(new File(dl, Native.siriFolder(build, rest) + "/" + rest)), null));
+            } else if (build.equals("ios10m")) {  // iOS 10's Mac-style voices, listed with iOS 10
+                out.add(new Item(v.key, version("ios10"), v.voice, rest.endsWith("Compact") ? "compact" : "premium", v.language,
+                        false, true, folderSize(new File(dl, build + "/" + rest)), null));
             } else if (version(build) != null) {
                 boolean compact = rest.endsWith("Compact");
                 out.add(new Item(v.key, version(build), v.voice, compact ? "compact" : "premium", v.language, false, true,
@@ -188,7 +194,7 @@ final class Library {
     static boolean ready(Context c, Version v) {
         if (needsVoices(c, v)) return false;
         for (String f : v.firmware) if (!firmwareImported(c, f)) return false;
-        return !v.mac || new File(Data.voicesDir(c), v.id + "/common").isDirectory();
+        return !v.mac || new File(Data.voicesDir(c), (v.id.startsWith("mac101") ? "mac109" : v.id) + "/common").isDirectory();
     }
 
     static boolean fastCode(Context c, String build) {

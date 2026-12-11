@@ -80,7 +80,7 @@ public class TtsService extends TextToSpeechService {
 
     // By language, voice, release (iOS 3-7, Siri, Lion, Mountain Lion,
     // Mavericks), then compact, enhanced, premium: as cv_list_order lists them.
-    private static final String[] RELEASES = {"ios3", "ios4", "ios5", "ios6", "ios70", "ios7", "ios8", "ios9", "ios10", "siri7", "siri8", "siri10", "mac107", "mac108", "mac109"};
+    private static final String[] RELEASES = {"ios3", "ios4", "ios5", "ios6", "ios70", "ios7", "ios8", "ios9", "ios10", "siri7", "siri8", "siri10", "ios10m", "mac107", "mac108", "mac109", "mac1010", "mac1011", "mac1012"};
 
     private static int releaseRank(String key) {
         int slash = key.indexOf('/');
