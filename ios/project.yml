@@ -149,7 +149,7 @@ targetTemplates:
       - name: Bundle firmware voices
         script: |
           set -e
-          for B in ios70 ios7 ios6 ios5 ios4 ios3; do
+          for B in ios9 ios70 ios7 ios6 ios5 ios4 ios3; do
             SRC="$SRCROOT/../extracted/$B/VoiceServices.framework"
             DST="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Voices/$B"
             mkdir -p "$DST"

@@ -113,12 +113,13 @@ final class Downloads {
             for (int i = 0; i < enhanced.length(); i++) {
                 JSONObject e = enhanced.getJSONObject(i);
                 String build = e.getString("build"), lang = e.getString("language");
+                if (Library.version(build) == null) continue;  // a release this version doesn't run yet
                 if (!Languages.isWanted(lang, wanted)) continue;
                 if (new File(dl, build + "/" + lang + "/broker.hdr.asset").isFile()) continue;
                 // the compact voice of the same language names the voice
                 String voice = voiceName(new File(voices, build + "/TTSResources/" + lang + "/broker.hdr"));
                 String label = (voice != null ? voice + ", enhanced" : "Enhanced voice") + " ("
-                        + (build.equals("ios5") ? "iOS 5" : build.equals("ios70") ? "iOS 7" : "iOS 6") + ", " + lang + ")";
+                        + Library.version(build).name + ", " + lang + ")";
                 Item it = new Item("enhanced", label, build, lang, lang, https(e.getString("url")), e.getLong("size"),
                         e.optString("sha1", null));
                 if (!Data.hasEngine(c, build)) it.needs.add(build);

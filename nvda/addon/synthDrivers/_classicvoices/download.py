@@ -70,8 +70,8 @@ def _listing(voices_root, downloads_root):
     out = []
     for e in enhanced_catalog():
         build, lang = e["build"], e["language"]
-        if not firmware.language_wanted(lang, wanted):
-            continue
+        if build not in dict(cv_voices.IOS_BUILDS) or not firmware.language_wanted(lang, wanted):
+            continue  # (a release this version doesn't run yet)
         dest = os.path.join(downloads_root, build, lang)
         if os.path.isfile(os.path.join(dest, "broker.hdr.asset")):
             continue

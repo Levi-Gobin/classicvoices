@@ -10,8 +10,14 @@ import re
 # 10.3.4 (also the Mavericks premium voices): their own voices are listed when
 # they were imported with them.
 IOS_BUILDS = (("ios3", "iOS 3"), ("ios4", "iOS 4"), ("ios5", "iOS 5"), ("ios6", "iOS 6"), ("ios70", "iOS 7"),
-              ("ios7", "iOS 7.1"), ("ios10", "iOS 10"))
-ENHANCED_BUILDS = (("ios5", "iOS 5"), ("ios6", "iOS 6"), ("ios70", "iOS 7"))
+              ("ios7", "iOS 7.1"), ("ios9", "iOS 9"), ("ios10", "iOS 10"))
+# iOS 10's enhanced voices are iOS 9's downloads (the same files), spoken with iOS 10's engine
+ENHANCED_BUILDS = (("ios5", "iOS 5"), ("ios6", "iOS 6"), ("ios70", "iOS 7"), ("ios9", "iOS 9"), ("ios10", "iOS 10"))
+
+
+def enhanced_folder(build):
+    """The Downloads folder a release's enhanced voices are in."""
+    return "ios9" if build == "ios10" else build
 MAC_ERAS = (("mac107", "Lion"), ("mac108", "Mountain Lion"), ("mac109", "Mavericks"))
 # Either iOS 7 engine runs the Mavericks compacts: 7.1.2's when it was
 # imported (the only one before 0.5.0), else 7.0.6's (vxstream.c open_engine).
@@ -142,7 +148,7 @@ def scan(voices_root, downloads_root, include_hidden=False):
     for build, label in ENHANCED_BUILDS:
         if not has_engine(voices_root, build):
             continue
-        dl = os.path.join(downloads_root, build)
+        dl = os.path.join(downloads_root, enhanced_folder(build))
         for lang in sorted(os.listdir(dl)) if os.path.isdir(dl) else []:
             name = broker_voice_name(os.path.join(dl, lang, "broker.hdr.asset"))
             if name:

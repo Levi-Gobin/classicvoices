@@ -23,6 +23,7 @@ struct VoiceVersion: Identifiable, Hashable {
         .init(id: "ios6", platform: .iOS, name: "iOS 6", number: "6.1.6", builds: ["ios6"]),
         .init(id: "ios7", platform: .iOS, name: "iOS 7", number: "7.0.6", builds: ["ios70"]),
         .init(id: "ios71", platform: .iOS, name: "iOS 7.1", number: "7.1.2", builds: ["ios7"]),
+        .init(id: "ios9", platform: .iOS, name: "iOS 9", number: "9.3.5", builds: ["ios9"]),
         .init(id: "ios10", platform: .iOS, name: "iOS 10", number: "10.3.4", builds: ["ios10"]),
         .init(id: "siri7", platform: .iOS, name: "iOS 7 Siri", number: "7.1.2", builds: ["siri7"]),
         .init(id: "tiger", platform: .macOS, name: "Tiger", number: "10.4", builds: ["mt104"]),
@@ -137,15 +138,18 @@ final class VoiceLibrary {
             add(VoiceItem(id: e.identifier, version: version, language: e.language, name: e.name, kind: kind, entry: e))
         }
         for a in EnhancedDownloads.catalog {
-            guard let version = VoiceVersion.of(build: a.build) else { continue }
-            let id = VoiceCatalog.Entry(build: a.build, buildName: version.name, version: version.number,
-                                        language: a.language, name: "", enhanced: true).identifier
-            if var item = byID[id] {
-                item.enhancedAsset = a
-                byID[id] = item
-            } else {
-                add(VoiceItem(id: id, version: version, language: a.language, name: EnhancedDownloads.voiceName(a),
-                              kind: .enhanced, enhancedAsset: a))
+            // iOS 9's enhanced voices are iOS 10's too: the same download, listed under both
+            for build in a.build == "ios9" ? ["ios9", "ios10"] : [a.build] {
+                guard let version = VoiceVersion.of(build: build) else { continue }
+                let id = VoiceCatalog.Entry(build: build, buildName: version.name, version: version.number,
+                                            language: a.language, name: "", enhanced: true).identifier
+                if var item = byID[id] {
+                    item.enhancedAsset = a
+                    byID[id] = item
+                } else {
+                    add(VoiceItem(id: id, version: version, language: a.language, name: EnhancedDownloads.voiceName(a),
+                                  kind: .enhanced, enhancedAsset: a))
+                }
             }
         }
         for v in MacDownloads.catalog {

@@ -862,5 +862,597 @@
   "size": 178198292,
   "unarchivedSize": 202031380,
   "sha1": "1f549f08cd3454b666de41440e106b67b6ba80dc"
+ },
+ {
+  "build": "ios8",
+  "language": "ar-SA",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/acab34dc0b3f8b91b372c97bde2c4e10699396f3.zip",
+  "size": 195515913,
+  "unarchivedSize": 215837708,
+  "sha1": "56f5b45a576fa6cd281326009861612c219a21a5"
+ },
+ {
+  "build": "ios8",
+  "language": "cs-CZ",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/b22a3ce265ea79a66c39539272c14c01e7bc93f3.zip",
+  "size": 148714585,
+  "unarchivedSize": 167363455,
+  "sha1": "355a5c84fe5d81b390a43acff46740729d8a2c24"
+ },
+ {
+  "build": "ios8",
+  "language": "da-DK",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/381156ea3241aa9bf37db2802d826b6428439c87.zip",
+  "size": 38442730,
+  "unarchivedSize": 44107911,
+  "sha1": "96ea4c73f009a1eaf876df14550f93b00e03cef9"
+ },
+ {
+  "build": "ios8",
+  "language": "de-DE",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/446d44a1192a5f014cd9125da6e636241730af96.zip",
+  "size": 171325584,
+  "unarchivedSize": 198673999,
+  "sha1": "e0ebaac2d0562a01a31a224d46c4a6a328cf79cf"
+ },
+ {
+  "build": "ios8",
+  "language": "el-GR",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/97b0220e1f10336261afb9a2b646f32b1a2627da.zip",
+  "size": 75768188,
+  "unarchivedSize": 86602609,
+  "sha1": "7879c73723d641a9126991d1ff6e7918f62f13fc"
+ },
+ {
+  "build": "ios8",
+  "language": "en-AU",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/253df13df2829b0e5ed0dbf1b5c7f7df27ba8948.zip",
+  "size": 112423199,
+  "unarchivedSize": 126033996,
+  "sha1": "6e3f9b89a6745b5f237cba21fe794d1a9672c1b8"
+ },
+ {
+  "build": "ios8",
+  "language": "en-GB",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/61c32cf1cc301b8e84575943d42909cc025852a2.zip",
+  "size": 146993443,
+  "unarchivedSize": 164220398,
+  "sha1": "87c035efa2f89371c145583e1f7d2a9c352f03e3"
+ },
+ {
+  "build": "ios8",
+  "language": "en-IE",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/515b78ea0104ae1ca45054f48855cc31ca1ff71b.zip",
+  "size": 119756724,
+  "unarchivedSize": 134928570,
+  "sha1": "256a2bb1fd9c2de7c49b07cdc74e6b4fbc53ee67"
+ },
+ {
+  "build": "ios8",
+  "language": "en-US",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/bd76bcbd96e58eee5fd3549ef5351567ad7f7509.zip",
+  "size": 140061550,
+  "unarchivedSize": 164158723,
+  "sha1": "5f1f13437137109a1bbcdc8aa5fdad1602b247ff"
+ },
+ {
+  "build": "ios8",
+  "language": "en-ZA",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/436fe35b5a9e0c4b4a8369fee63e8f80b5d25ae4.zip",
+  "size": 116306166,
+  "unarchivedSize": 129344487,
+  "sha1": "2c6ae317dad18bd354d5cafcbec0b6707588dcef"
+ },
+ {
+  "build": "ios8",
+  "language": "es-ES",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/71f3e2d9c61cdc5faf378499741c5dd86dfcd1cd.zip",
+  "size": 134602735,
+  "unarchivedSize": 155028173,
+  "sha1": "c447bebeaa435303578bbf2684c9084b9eb9f7d1"
+ },
+ {
+  "build": "ios8",
+  "language": "es-MX",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/bd3831fdd9eca7072d85987b2298862bdbd2319e.zip",
+  "size": 120473226,
+  "unarchivedSize": 135587973,
+  "sha1": "4da4125b78dce16c90d2601232b2f07384eef463"
+ },
+ {
+  "build": "ios8",
+  "language": "fi-FI",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/295b6f08ef3a9cb7b59d1dc357b21d94b2d71747.zip",
+  "size": 41983632,
+  "unarchivedSize": 47866005,
+  "sha1": "275030fe137d84ad57447c0e39c652d577124499"
+ },
+ {
+  "build": "ios8",
+  "language": "fr-CA",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/d92382489e9e994732cf06c3453316b3da8e2705.zip",
+  "size": 98388277,
+  "unarchivedSize": 106862035,
+  "sha1": "bbb681ff476598b728c5461fd1b476f69af69183"
+ },
+ {
+  "build": "ios8",
+  "language": "fr-FR",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/2c3610b4683a6248799ad0687d8f1f494a520468.zip",
+  "size": 114745960,
+  "unarchivedSize": 128202539,
+  "sha1": "455b3a36d0aeffbc505cf1e49be6ea64c39f4376"
+ },
+ {
+  "build": "ios8",
+  "language": "he-IL",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/5112d87f2dbccbc456fababbd089102b401874b4.zip",
+  "size": 78147790,
+  "unarchivedSize": 89794609,
+  "sha1": "8c4e47dfa5c90f1ca7d7f7e0093636fa206187b7"
+ },
+ {
+  "build": "ios8",
+  "language": "hi-IN",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/178f6c24fbd5dcee9aff2c782ef19e14dca9ac94.zip",
+  "size": 101045472,
+  "unarchivedSize": 114303665,
+  "sha1": "675b091b9dddd171f261ae55ce77f4dafc658872"
+ },
+ {
+  "build": "ios8",
+  "language": "hu-HU",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/c9dc0d2128deda23daf6646655ed28c0e7af4070.zip",
+  "size": 39983674,
+  "unarchivedSize": 45184503,
+  "sha1": "7a8fa35fe051f382550685011fbc7328a58680da"
+ },
+ {
+  "build": "ios8",
+  "language": "id-ID",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/bdccc8b3ebbee238b49cf6d9c9536ed7ba04c6bf.zip",
+  "size": 116861807,
+  "unarchivedSize": 130509598,
+  "sha1": "65d574405399d8276b020c3dfeb7bc9a54b9f7ce"
+ },
+ {
+  "build": "ios8",
+  "language": "it-IT",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/915e0803565fab0928ae48a1b656206840d2925c.zip",
+  "size": 94568307,
+  "unarchivedSize": 108200510,
+  "sha1": "c29abc385cb76e5d094e25e86a5bb4d23cd92131"
+ },
+ {
+  "build": "ios8",
+  "language": "ja-JP",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/27a556541943b8897ad6f25f6acdb9999f14a09f.zip",
+  "size": 114896472,
+  "unarchivedSize": 129889885,
+  "sha1": "7004c5a6cfe4e6f86bcdb3583440384156bd1ce7"
+ },
+ {
+  "build": "ios8",
+  "language": "ko-KR",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/acd3d5d45f3e0da9c443e9149b8a4d46915e5dad.zip",
+  "size": 62822180,
+  "unarchivedSize": 71467631,
+  "sha1": "5a78fb2456306c657227ec377ee89d764edf2ce4"
+ },
+ {
+  "build": "ios8",
+  "language": "nl-BE",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/5483fe086a60cc4353f02670b30ea76f0df85168.zip",
+  "size": 47960624,
+  "unarchivedSize": 54052036,
+  "sha1": "afc6ac20c17d0292eeded2e7470f175d3402d837"
+ },
+ {
+  "build": "ios8",
+  "language": "nl-NL",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/0250812f79b1f3bef79b9e49f7aca02fefbf6844.zip",
+  "size": 145397467,
+  "unarchivedSize": 161372968,
+  "sha1": "f417cbb91efa403eda40cd58d7c8e773565abbc3"
+ },
+ {
+  "build": "ios8",
+  "language": "no-NO",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/2d454705d702361accb099425c006862cdecac82.zip",
+  "size": 40567716,
+  "unarchivedSize": 45500407,
+  "sha1": "cd079a86a7472e99025a41e1d99439fb9e196152"
+ },
+ {
+  "build": "ios8",
+  "language": "pl-PL",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/a3046baecaee65e1000e581cc58c3cddc4af0aac.zip",
+  "size": 33642631,
+  "unarchivedSize": 38157413,
+  "sha1": "2e5ddb50c7073a6127587b39c34076cd3bdd95f7"
+ },
+ {
+  "build": "ios8",
+  "language": "pt-BR",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/67d6a8c0001a7cbee3b42bb37786807eaaebb9c0.zip",
+  "size": 34983555,
+  "unarchivedSize": 39569996,
+  "sha1": "9fde4e652a548830b54345854ca11d78c9ddbab2"
+ },
+ {
+  "build": "ios8",
+  "language": "pt-PT",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/b25fbea45c9289e73cbc40718afc22d6a8a31203.zip",
+  "size": 124809450,
+  "unarchivedSize": 139267640,
+  "sha1": "c102c6cbef7e719c36667c7d90e2925d60dfbf46"
+ },
+ {
+  "build": "ios8",
+  "language": "ro-RO",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/1a0470d3f4a1c5060d6fab411299635ae242d066.zip",
+  "size": 33547342,
+  "unarchivedSize": 38209682,
+  "sha1": "82929942facf3eb9324dcddfd7a26cac76507f92"
+ },
+ {
+  "build": "ios8",
+  "language": "ru-RU",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/86fd0b0876a8cca8cd17d0afdf5b763c07d55bd4.zip",
+  "size": 131127304,
+  "unarchivedSize": 143688856,
+  "sha1": "aa2f8ecc0a9f7d0872cecd4184b36f0355befa64"
+ },
+ {
+  "build": "ios8",
+  "language": "sk-SK",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/34b81a62aa951007969b68a4ce4ee705ba5e9c4a.zip",
+  "size": 86070556,
+  "unarchivedSize": 95706256,
+  "sha1": "25881d238899f0eca6f03c84587c0a5b3b8e7148"
+ },
+ {
+  "build": "ios8",
+  "language": "sv-SE",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/23dd12a5c219b5458b814488eed7a92866c74e90.zip",
+  "size": 147938372,
+  "unarchivedSize": 164814426,
+  "sha1": "63cb7e291171e73c490549a34580fb52e0c7d523"
+ },
+ {
+  "build": "ios8",
+  "language": "th-TH",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/7adf76d5af0beb76e5be40ffe47670df61077bda.zip",
+  "size": 52708277,
+  "unarchivedSize": 59444917,
+  "sha1": "bc6badc4c75b936b3229b8cf2e7795a800d7f39f"
+ },
+ {
+  "build": "ios8",
+  "language": "tr-TR",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/8fe9d0eed747cd122607c8af2cff674cfa9ccb8d.zip",
+  "size": 154052063,
+  "unarchivedSize": 178088724,
+  "sha1": "7921befbbe9ba8445353965e17476c8037a87c50"
+ },
+ {
+  "build": "ios8",
+  "language": "zh-CN",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/05018c3e582f07b308a2db2251bfd90124fa29ae.zip",
+  "size": 166421526,
+  "unarchivedSize": 197884654,
+  "sha1": "d8024f1d82fa59d26dc9ff4f324c0265b3b4d1b0"
+ },
+ {
+  "build": "ios8",
+  "language": "zh-HK",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/bee0dbd05eaccf12b8e854be36c9c6d4029d0422.zip",
+  "size": 97373315,
+  "unarchivedSize": 107830409,
+  "sha1": "fd8dc0cbbad9d552b1972e7e8ae228d44126bcfc"
+ },
+ {
+  "build": "ios8",
+  "language": "zh-TW",
+  "url": "http://appldnld.apple.com/ios8.2/031-07854-20150324-4899ACDA-D251-11E4-A20C-E9E2E542C194/com_apple_MobileAsset_VoiceServicesVocalizerVoice/b5f3af92ec58f12e982c530dd0f33c0ea8e16cb4.zip",
+  "size": 181688297,
+  "unarchivedSize": 207272685,
+  "sha1": "e922dcafff317186b529d770ea358d771d36d056"
+ },
+ {
+  "build": "ios9",
+  "language": "ar-SA",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/a5f37f1e003c004b445438880c64cd20b5324ebd.zip",
+  "size": 195535061,
+  "unarchivedSize": 216272896,
+  "sha1": "205564e621b8b743ca61fcd1c3897afe98ba7140"
+ },
+ {
+  "build": "ios9",
+  "language": "cs-CZ",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/bb7277206ee9f27c9b1fa261a089cf313b1d4bbd.zip",
+  "size": 148720504,
+  "unarchivedSize": 167415808,
+  "sha1": "8d4342fb77c87df5abce0abeb97a26ebc1fe5d9f"
+ },
+ {
+  "build": "ios9",
+  "language": "da-DK",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/31491d2839422141045b4373ffcae854f4e244c9.zip",
+  "size": 38438447,
+  "unarchivedSize": 44146688,
+  "sha1": "28f252383b38354d4eb0b00d9dfdd9ae03df5d00"
+ },
+ {
+  "build": "ios9",
+  "language": "de-DE",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/4d350f631229d4dbbbffe3ae74aeb514cb9177d8.zip",
+  "size": 171191303,
+  "unarchivedSize": 198733824,
+  "sha1": "3138550711bf35ef1535c9b6425ad8f01bea6894"
+ },
+ {
+  "build": "ios9",
+  "language": "el-GR",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/9ee869cc1413b8b896894851640e701bc687ff94.zip",
+  "size": 75767226,
+  "unarchivedSize": 86642688,
+  "sha1": "43bede5aa4358947170ebcb83a5b7e35065020cb"
+ },
+ {
+  "build": "ios9",
+  "language": "en-AU",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/2c65bafff98110d4a9f62a02678f74effb1b5106.zip",
+  "size": 112417873,
+  "unarchivedSize": 126091264,
+  "sha1": "aa5ae988f68870c098a87aa59fdc209f0a12ed5d"
+ },
+ {
+  "build": "ios9",
+  "language": "en-GB",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/689b6733c73390547371a8b006618afcdef98aec.zip",
+  "size": 147007936,
+  "unarchivedSize": 164298752,
+  "sha1": "b8e31e9e7fbfa0fe963fa73face02165567791c9"
+ },
+ {
+  "build": "ios9",
+  "language": "en-IE",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/580333280a0725c65376a5075a1d4f0116be2f55.zip",
+  "size": 119723104,
+  "unarchivedSize": 134967296,
+  "sha1": "6336dc81a21b2a6bb15bc1e5833f59e9c049dfff"
+ },
+ {
+  "build": "ios9",
+  "language": "en-US",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/b42ef77f9de60534a8f5a56d277d965771dead47.zip",
+  "size": 152469221,
+  "unarchivedSize": 177741824,
+  "sha1": "833ac7f839106f5aa0a25e8aace3c69afd57a58b"
+ },
+ {
+  "build": "ios9",
+  "language": "en-ZA",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/4a37a899519d8791bda5980d34760cb0697382aa.zip",
+  "size": 116302601,
+  "unarchivedSize": 129384448,
+  "sha1": "48dcf1a49e3575ddd8d2fcf8998f19fc6150aac5"
+ },
+ {
+  "build": "ios9",
+  "language": "es-ES",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/78aba91bcd1f57855811756aa654dee8b15d0983.zip",
+  "size": 134592064,
+  "unarchivedSize": 155066368,
+  "sha1": "89bc4ac17e38c55c24f68b3a22ef5bc9dad78fc4"
+ },
+ {
+  "build": "ios9",
+  "language": "es-MX",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/b4607a3fd2ef2cdddaa36988f0d0051b0773e9d0.zip",
+  "size": 123246517,
+  "unarchivedSize": 139227136,
+  "sha1": "4ea4166f2059d3734a45aa93f669712081496836"
+ },
+ {
+  "build": "ios9",
+  "language": "fi-FI",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/200324cae439176d42bbec3085fa9ea46e76cf09.zip",
+  "size": 41991610,
+  "unarchivedSize": 47923200,
+  "sha1": "8eacf11336903f09a6ce8c29fa59f327ca8759bf"
+ },
+ {
+  "build": "ios9",
+  "language": "fr-CA",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/d07bc98a959d129dc5e9f730977b9583062fff4b.zip",
+  "size": 100658248,
+  "unarchivedSize": 114999296,
+  "sha1": "4439a20d73f17ba7f7b88fc094d3bf6846fa19d1"
+ },
+ {
+  "build": "ios9",
+  "language": "fr-FR",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/256e5b766339e9928ebc219bafc79c7996f3dc26.zip",
+  "size": 114648412,
+  "unarchivedSize": 128229376,
+  "sha1": "eb611b4f0283c8feee9a403d6e77671137d9c794"
+ },
+ {
+  "build": "ios9",
+  "language": "he-IL",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/584a93bd26bf401ea1dc4b4802c1931b9cb9acfa.zip",
+  "size": 78214004,
+  "unarchivedSize": 90021888,
+  "sha1": "1bfe244e016b3bd81f5ddc9351d3319c62517486"
+ },
+ {
+  "build": "ios9",
+  "language": "hi-IN",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/1ed727e6f0d657346dd9dd8bfcb91d24000874da.zip",
+  "size": 101029676,
+  "unarchivedSize": 114343936,
+  "sha1": "eab144175f8c415ec0da895858c9ecb7d53ebef0"
+ },
+ {
+  "build": "ios9",
+  "language": "hu-HU",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/c08446e323dd51f92dd0959587a5abf03b0e983e.zip",
+  "size": 39980738,
+  "unarchivedSize": 45223936,
+  "sha1": "ed46cf94357a55290a17252d2c6c8826fddf747d"
+ },
+ {
+  "build": "ios9",
+  "language": "id-ID",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/b4948371e0bd69e243ba072a1b1bede766a51ef1.zip",
+  "size": 116843839,
+  "unarchivedSize": 130543616,
+  "sha1": "f5c110b44e4d27698a8888a35e3ba3e74ad80aa4"
+ },
+ {
+  "build": "ios9",
+  "language": "it-IT",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/980643c15d5c20d3df88b952641ea3589c734a12.zip",
+  "size": 94621691,
+  "unarchivedSize": 108396544,
+  "sha1": "13fd58ca44c5d22724c180d93c3c361d7aba9d47"
+ },
+ {
+  "build": "ios9",
+  "language": "ja-JP",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/2efd1d96124033538df003acb8853aa943b578d1.zip",
+  "size": 114884721,
+  "unarchivedSize": 129937408,
+  "sha1": "7d8c0de473a5dfd42509e19b19be98b3ca5ff225"
+ },
+ {
+  "build": "ios9",
+  "language": "ko-KR",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/a58b9e16543d8673336518e749c2ce764dff85e3.zip",
+  "size": 62824857,
+  "unarchivedSize": 71520256,
+  "sha1": "33be17339c513950aaac13d775ad7a9bf5c84f7f"
+ },
+ {
+  "build": "ios9",
+  "language": "nl-BE",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/5ddbb5ca61634799a4d6d7836146245fd1598926.zip",
+  "size": 48015574,
+  "unarchivedSize": 54251520,
+  "sha1": "40a1ac9fd30c1a97561664c27897e74570b48f01"
+ },
+ {
+  "build": "ios9",
+  "language": "nl-NL",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/0b08caed72b2786400bd6fba25e4231f331eb00a.zip",
+  "size": 145428798,
+  "unarchivedSize": 161579008,
+  "sha1": "a10cf5d0943664ac684038a1430db0d82945ba09"
+ },
+ {
+  "build": "ios9",
+  "language": "no-NO",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/241d0cc7dc01bdc03b9668b18e48eb52114d74cc.zip",
+  "size": 40341025,
+  "unarchivedSize": 45551616,
+  "sha1": "9fa8673de2d0fa8a0f44e5e04906f5735834537d"
+ },
+ {
+  "build": "ios9",
+  "language": "pl-PL",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/aa5c206cc1edee3bf728a9ef17c4bfed180ed2e2.zip",
+  "size": 33645994,
+  "unarchivedSize": 38207488,
+  "sha1": "f37888d80bb314d924c5c3d5ab7108caf391b866"
+ },
+ {
+  "build": "ios9",
+  "language": "pt-BR",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/6e8ee3020b19f7641492da40a5ce034e764a618e.zip",
+  "size": 34982489,
+  "unarchivedSize": 39600128,
+  "sha1": "222a7c26a1c002624fc62a9115f924beb7b85141"
+ },
+ {
+  "build": "ios9",
+  "language": "pt-PT",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/bb07f5665791023dcb9ab18258b4a1e67402ca4d.zip",
+  "size": 124790485,
+  "unarchivedSize": 139304960,
+  "sha1": "e86fa2c7f144c0b7e052eea81bfd956582ef3409"
+ },
+ {
+  "build": "ios9",
+  "language": "ro-RO",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/135c3b11ffa24edcfa495ab2c0d1e06a3ee30828.zip",
+  "size": 33544690,
+  "unarchivedSize": 38252544,
+  "sha1": "73559441e49a98971d7a4cdd3912a186751199b7"
+ },
+ {
+  "build": "ios9",
+  "language": "ru-RU",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/8fa540ca7dab47723a31215c0d13f50cdb74839a.zip",
+  "size": 154030612,
+  "unarchivedSize": 176275456,
+  "sha1": "75de79bb2fa4de8ac54303c8b2147a110301a8e5"
+ },
+ {
+  "build": "ios9",
+  "language": "sk-SK",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/3de051a0a1969bdd61bd99571c06643566ff4404.zip",
+  "size": 86068970,
+  "unarchivedSize": 95744000,
+  "sha1": "e5d79987bb30135f13a912c1465632556ca6aed2"
+ },
+ {
+  "build": "ios9",
+  "language": "sv-SE",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/2a855967c91a3e9f7ca7b57b3c9f2a18ba6696de.zip",
+  "size": 147909847,
+  "unarchivedSize": 164851712,
+  "sha1": "bb2b9e481e74ba8f6a8cd5cfcabec14226d834b3"
+ },
+ {
+  "build": "ios9",
+  "language": "th-TH",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/73873d17a40860ac1298b10c363ef3efbda6a394.zip",
+  "size": 52713754,
+  "unarchivedSize": 59514880,
+  "sha1": "e5b654f00565c21d0cdfbcaf8eaa51a3601d86f1"
+ },
+ {
+  "build": "ios9",
+  "language": "tr-TR",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/86b19b2cdc4446c8d121395cfeb7e47c263d13c3.zip",
+  "size": 154035776,
+  "unarchivedSize": 178135040,
+  "sha1": "2aef99b8b9ada74d5988bd27d5dd7fd7dfba79de"
+ },
+ {
+  "build": "ios9",
+  "language": "zh-CN",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/0c59c7fc532c8c69ff842ad183f75a31f85bf1e0.zip",
+  "size": 160018943,
+  "unarchivedSize": 186183680,
+  "sha1": "41caa3c065874a16512d60634f7a57989b807838"
+ },
+ {
+  "build": "ios9",
+  "language": "zh-HK",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/b7b8901255af44c84fcea54de48145e4de3cdc6c.zip",
+  "size": 97365514,
+  "unarchivedSize": 107876352,
+  "sha1": "89660a94180eb0b49f98b3454da719c00b2950f1"
+ },
+ {
+  "build": "ios9",
+  "language": "zh-TW",
+  "url": "http://appldnld.apple.com/ios9/031-29291-20150825-B5C4C33B-6BB2-49D2-AC25-579A3BFDCC6B/com_apple_MobileAsset_VoiceServicesVocalizerVoice/bcabe450e75b7af46f0aa2fe02bbbf3e7440b4fa.zip",
+  "size": 181662946,
+  "unarchivedSize": 207335424,
+  "sha1": "2d463710397e2c89871297a30f3a173b6cc28eeb"
  }
 ]

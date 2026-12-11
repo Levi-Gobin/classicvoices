@@ -67,11 +67,14 @@ final class Firmware {
                 1201645522L, "The iOS 7 voices, the engine for the enhanced iOS 7 voices, and for the Mac OS X Mavericks compact voices."),
         new Build("ios7", "11D257", "iPhone3,1", "iOS 7.1.2",
                 "https://secure-appldnld.apple.com/iOS7.1/031-4812.20140627.cq6y8/iPhone3,1_7.1.2_11D257_Restore.ipsw",
-                1204958925L, 52000000L, "Engine only, a small download read straight from Apple's server: for the iOS 7"
-                + " Siri voices and the Mac OS X Mavericks compact voices."),
+                1204958925L, 150000000L, "The iOS 7.1 voices, read straight from Apple's server; also the engine for the"
+                + " iOS 7 Siri voices and the Mac OS X Mavericks compact voices."),
+        new Build("ios9", "13G36", "iPhone5,1", "iOS 9.3.5",
+                "https://secure-appldnld.apple.com/iOS9.3.5/031-73092-20160825-6A2CE0C8-6711-11E6-8CBD-153834D2D062/iPhone5,1_9.3.5_13G36_Restore.ipsw",
+                1697397152L, "The iOS 9 voices, and the engine for their enhanced versions (also iOS 10's)."),
         new Build("ios10", "14G61", "iPhone5,1", "iOS 10.3.4",
                 "https://updates.cdn-apple.com/2019/ios/091-25277-20190722-0C1B94DE-992C-11E9-A2EE-E2C9A77C2E40/iPhone_4.0_32bit_10.3.4_14G61_Restore.ipsw",
-                2000796302L, "Engine only, for the Mac OS X Mavericks premium voices."),
+                2000796302L, "The iOS 10 voices, and the engine for the Mac OS X Mavericks premium voices."),
     };
 
     static Build byKey(String key) {

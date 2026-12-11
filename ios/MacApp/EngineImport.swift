@@ -32,6 +32,8 @@ enum EngineImport {
                  url: "https://secure-appldnld.apple.com/iOS7.1/031-4812.20140627.cq6y8/iPhone3,1_7.1.2_11D257_Restore.ipsw"),
         Firmware(build: "ios70", number: "11B651", device: "iPhone3,1", name: "iOS 7.0.6",
                  url: "https://secure-appldnld.apple.com/iOS7/031-3020.20140221.8j5GW/iPhone3,1_7.0.6_11B651_Restore.ipsw"),
+        Firmware(build: "ios9", number: "13G36", device: "iPhone5,1", name: "iOS 9.3.5",
+                 url: "https://secure-appldnld.apple.com/iOS9.3.5/031-73092-20160825-6A2CE0C8-6711-11E6-8CBD-153834D2D062/iPhone5,1_9.3.5_13G36_Restore.ipsw"),
         Firmware(build: "ios10", number: "14G61", device: "iPhone5,1", name: "iOS 10.3.4",
                  url: "https://updates.cdn-apple.com/2019/ios/091-25277-20190722-0C1B94DE-992C-11E9-A2EE-E2C9A77C2E40/iPhone_4.0_32bit_10.3.4_14G61_Restore.ipsw"),
     ]
