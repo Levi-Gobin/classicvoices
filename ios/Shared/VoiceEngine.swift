@@ -60,6 +60,45 @@ enum VoiceCatalog {
     static let macEras = [("mac107", "Lion", "10.7"), ("mac108", "Mountain Lion", "10.8"),
                           ("mac109", "Mavericks", "10.9")]
 
+    /// Yosemite, El Capitan, Sierra and iOS 10's Mac-style voices ("ios10m"): on iOS 10's engine with Mavericks'
+    /// common data. A release's own downloads, and its voices whose recordings an earlier release brought, from
+    /// that release's download (MacVoiceSources.json, tools/mac_eras.py; vxs_mac_source in core/vxstream.c).
+    static let laterMacEras = [("mac1010", "Yosemite", "10.10"), ("mac1011", "El Capitan", "10.11"),
+                               ("mac1012", "Sierra", "10.12"), ("ios10m", "iOS 10", "10.3.4")]
+
+    static let macSources: [String: String] = {
+        guard let url = Bundle.main.url(forResource: "MacVoiceSources", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let map = try? JSONDecoder().decode([String: String].self, from: data) else { return [:] }
+        return map
+    }()
+
+    /// The later releases' Mac-style voices under base (downloads), with the bundled ones under root.
+    static func laterMacVoices(in base: URL) -> [Entry] {
+        guard let root, FileManager.default.fileExists(atPath: root.appendingPathComponent("ios10/voiced").path) else { return [] }
+        var out: [Entry] = []
+        for (era, eraName, version) in laterMacEras {
+            var folders: [(String, String)] = ((try? FileManager.default.contentsOfDirectory(atPath: base.appendingPathComponent(era).path)) ?? [])
+                .sorted().map { ($0, era) }
+            folders += macSources.filter { $0.key.hasPrefix(era + "/") }.sorted { $0.key < $1.key }
+                .map { (String($0.key.dropFirst(era.count + 1)), $0.value) }
+            var listed = Set<String>()
+            for (name, src) in folders where !name.hasPrefix(".") && !listed.contains(name) {
+                guard let vdir = [root, base].map({ $0.appendingPathComponent(src).appendingPathComponent(name) })
+                        .first(where: { FileManager.default.fileExists(atPath: $0.appendingPathComponent("broker.hdr").path) }),
+                      let xml = try? String(contentsOf: vdir.appendingPathComponent("broker.hdr"), encoding: .isoLatin1),
+                      let voice = tag("voice", in: xml) else { continue }
+                let locale = (try? String(contentsOf: vdir.appendingPathComponent("locale"), encoding: .utf8))?
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                guard let language = nuanceLanguages[tag("langcode", in: xml) ?? ""] ?? locale else { continue }
+                listed.insert(name)
+                out.append(Entry(build: era, buildName: era == "ios10m" ? eraName : "Mac OS X \(eraName)", version: version,
+                                 language: language, name: voice, macDir: name, premium: !name.hasSuffix("Compact")))
+            }
+        }
+        return out
+    }
+
     /// iOS 7's Siri voices, downloaded into <store>/siri7/<Name>[Compact]/ and
     /// spoken by 7.1.2's engine (vxstream.c open_engine).
     static let siri = (build: "siri7", name: "iOS 7 Siri", version: "7.1.2")
@@ -501,6 +540,7 @@ enum VoiceCatalog {
         add(b)
         for (build, _, _) in builds { add(b + "/" + build) }
         for (era, _, _) in macEras { add(b + "/" + era) }
+        for (era, _, _) in laterMacEras { add(b + "/" + era) }
         add(b + "/" + siri.build)
         for r in siriReleases { add(b + "/" + r.build) }
         for (gen, _, _) in macinTalkEras { add(b + "/" + gen); add(b + "/" + gen + "/Voices") }
@@ -525,7 +565,7 @@ enum VoiceCatalog {
         // Downloaded Mac voices that aren't also bundled.
         let bundled = Set(builtIn.map(\.key))
         return out + (macVoices(in: base) + macinTalkVoices(in: base)).filter { !bundled.contains($0.key) }
-            + siriVoices(in: base)
+            + siriVoices(in: base) + laterMacVoices(in: base)
     }
 
     static var entries: [Entry] { builtIn + enhanced }

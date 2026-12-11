@@ -27,7 +27,7 @@ struct VoiceVersion: Identifiable, Hashable {
         .init(id: "ios71", platform: .iOS, name: "iOS 7.1", number: "7.1.2", builds: ["ios7"]),
         .init(id: "ios8", platform: .iOS, name: "iOS 8", number: "8.4.1", builds: ["ios8"]),
         .init(id: "ios9", platform: .iOS, name: "iOS 9", number: "9.3.5", builds: ["ios9"]),
-        .init(id: "ios10", platform: .iOS, name: "iOS 10", number: "10.3.4", builds: ["ios10"]),
+        .init(id: "ios10", platform: .iOS, name: "iOS 10", number: "10.3.4", builds: ["ios10", "ios10m"]),
         .init(id: "siri7", platform: .iOS, name: "iOS 7 Siri", number: "7.1.2", builds: ["siri7"]),
         .init(id: "siri8", platform: .iOS, name: "iOS 8 Siri", number: "8.4.1", builds: ["siri8"]),
         .init(id: "siri10", platform: .iOS, name: "iOS 10 Siri", number: "10.3.4", builds: ["siri10"]),
@@ -37,6 +37,9 @@ struct VoiceVersion: Identifiable, Hashable {
         .init(id: "lion", platform: .macOS, name: "Lion", number: "10.7", builds: ["mt107", "mac107"]),
         .init(id: "mountainlion", platform: .macOS, name: "Mountain Lion", number: "10.8", builds: ["mac108"]),
         .init(id: "mavericks", platform: .macOS, name: "Mavericks", number: "10.9", builds: ["mac109"]),
+        .init(id: "yosemite", platform: .macOS, name: "Yosemite", number: "10.10", builds: ["mac1010"]),
+        .init(id: "elcapitan", platform: .macOS, name: "El Capitan", number: "10.11", builds: ["mac1011"]),
+        .init(id: "sierra", platform: .macOS, name: "Sierra", number: "10.12", builds: ["mac1012"]),
     ]
 
     static func of(build: String) -> VoiceVersion? { all.first { $0.builds.contains(build) } }
@@ -171,6 +174,22 @@ final class VoiceLibrary {
                     add(VoiceItem(id: id, version: version, language: v.locale, name: v.name, kind: .premium,
                                   macPackage: v))
                 }
+            }
+        }
+        // A later release's voice whose recording an earlier one brought (MacVoiceSources): listed under it too,
+        // downloading that earlier package
+        for (key, src) in VoiceCatalog.macSources.sorted(by: { $0.key < $1.key }) {
+            let parts = key.split(separator: "/", maxSplits: 1).map(String.init)
+            guard parts.count == 2, let version = VoiceVersion.of(build: parts[0]) else { continue }
+            let folder = parts[1], compact = folder.hasSuffix("Compact")
+            let base = compact ? String(folder.dropLast(7)) : folder
+            guard let v = MacDownloads.catalog.first(where: { $0.era == src && $0.name == base }) else { continue }
+            let id = "com.levigobin.ClassicVoices.\(parts[0]).\(folder)"
+            if var item = byID[id] {
+                item.macPackage = v
+                byID[id] = item
+            } else if !compact && !mac.installed.contains(v.id) {
+                add(VoiceItem(id: id, version: version, language: v.locale, name: v.name, kind: .premium, macPackage: v))
             }
         }
         for v in SiriDownloads.catalog {

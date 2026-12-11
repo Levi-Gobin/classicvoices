@@ -34,7 +34,7 @@ final class MacDownloads {
     }()
 
     static func eraName(_ era: String) -> String {
-        VoiceCatalog.macEras.first { $0.0 == era }.map { "Mac OS X \($0.2) \($0.1)" } ?? era
+        (VoiceCatalog.macEras + VoiceCatalog.laterMacEras).first { $0.0 == era }.map { "Mac OS X \($0.2) \($0.1)" } ?? era
     }
 
     var progress: [String: Double] = [:]   // in whole percents
