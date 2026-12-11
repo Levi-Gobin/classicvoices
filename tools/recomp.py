@@ -713,7 +713,7 @@ nocopy_funcs = set()  # unit selection's, which call through pointers ~1 M times
 # makes the calls themselves (unit selection's distance functions, ~1 M a
 # sentence: nocopy_funcs). Post-length sentence, first sound: iOS 3 32 -> 26
 # ms, Nicky 170 -> 160, the others the same or better.
-ICALL_COPY_BUILDS = ("ios3", "ios4", "ios5", "ios6", "ios70", "ios7", "ios10")
+ICALL_COPY_BUILDS = ("ios3", "ios4", "ios5", "ios6", "ios70", "ios7", "ios8", "ios9", "ios10")
 
 # Leaves of at most this many instructions (the fixed-point multiplies and
 # the like) are also written as always-inlined functions that direct calls

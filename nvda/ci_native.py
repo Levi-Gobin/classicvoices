@@ -26,6 +26,8 @@ VERSIONS = {  # build key -> (version for ipsw.me, device)
     "ios6": ("6.1.6", "iPhone2,1"),
     "ios70": ("7.0.6", "iPhone3,1"),
     "ios7": ("7.1.2", "iPhone3,1"),
+    "ios8": ("8.4.1", "iPhone5,1"),
+    "ios9": ("9.3.5", "iPhone5,1"),
     "ios10": ("10.3.4", "iPhone5,1"),
 }
 

@@ -118,7 +118,7 @@ private let INTERRUPT_FUNCS: [String: [String]] = [
 // Functions whose leaf calls pass a copy of the registers (recomp.py COPY_FUNCS),
 // and the builds whose indirect calls to leaves do (ICALL_COPY_BUILDS).
 private let COPY_FUNCS: Set<String> = ["_activeprompt_Consult"]
-private let ICALL_COPY_BUILDS: Set<String> = ["ios3", "ios4", "ios5", "ios6", "ios70", "ios7", "ios10"]
+private let ICALL_COPY_BUILDS: Set<String> = ["ios3", "ios4", "ios5", "ios6", "ios70", "ios7", "ios8", "ios9", "ios10"]
 private let TINY_LEAF = 160
 
 private func hx(_ v: Int) -> String { "0x" + String(v, radix: 16) }

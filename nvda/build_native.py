@@ -20,7 +20,7 @@ translation cannot drift from the interpreter. MSVC (found via vswhere) is
 preferred: it optimizes these huge generated functions in seconds where GCC
 takes hours. clang-cl / clang / gcc are fallbacks.
 
-iOS 3/4/5 engines are stripped: recomp.py takes their function boundaries
+iOS 3/4/5 and 9 engines are stripped: recomp.py takes their function boundaries
 from the engine's own BL targets (--scan-bl).
 """
 import argparse
@@ -37,9 +37,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "nvda", "src")
 WORK = os.path.join(ROOT, "build", "native")
 
-BUILDS = ("ios3", "ios4", "ios5", "ios6", "ios70", "ios7", "ios10")
+BUILDS = ("ios3", "ios4", "ios5", "ios6", "ios70", "ios7", "ios8", "ios9", "ios10")
 RECOMPILER = ((os.path.join(ROOT, "tools"), os.path.join(ROOT, "core"), os.path.join(SRC, "native_glue.c")),)
-STRIPPED = ("ios3", "ios4", "ios5")
+STRIPPED = ("ios3", "ios4", "ios5", "ios9")
 VSWHERE = os.path.join(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"),
                        "Microsoft Visual Studio", "Installer", "vswhere.exe")
 

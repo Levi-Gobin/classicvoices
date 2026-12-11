@@ -86,7 +86,8 @@ cp nvda/addon/synthDrivers/_classicvoices/EnhancedCatalog.json nvda/addon/synthD
 # what the phone needs to build fast code itself (FastCode.java): the recompiler's
 # profiles (addresses only) and the instruction semantics the generated C includes
 cp tools/profiles/ios3.txt tools/profiles/ios4.txt tools/profiles/ios5.txt tools/profiles/ios6.txt \
-    tools/profiles/ios7.txt tools/profiles/ios70.txt tools/profiles/ios10.txt "$OUT/assets/fastcode/profiles/"
+    tools/profiles/ios7.txt tools/profiles/ios70.txt tools/profiles/ios8.txt tools/profiles/ios9.txt tools/profiles/ios10.txt \
+    "$OUT/assets/fastcode/profiles/"
 cp core/thumb.h core/thumb_ops.h core/recomp_rt.h nvda/src/native_glue.c "$OUT/assets/fastcode/"
 # each engine's speed profile (FastCode.java: profile-guided optimization, the same output, faster)
 mkdir -p "$OUT/assets/fastcode/pgo"

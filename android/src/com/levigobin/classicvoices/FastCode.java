@@ -42,7 +42,7 @@ final class FastCode {
     /** Tried first: the release this was tested with. Any other comes from the index. */
     private static final String ZIG_VERSION = "0.17.0";
     private static final String ZIG_INDEX = "https://ziglang.org/download/index.json";
-    private static final String[] STRIPPED = {"ios3", "ios4", "ios5"};  // recomp.py --scan-bl
+    private static final String[] STRIPPED = {"ios3", "ios4", "ios5", "ios9"};  // recomp.py --scan-bl
     private static final String[] SOURCES = {"thumb.h", "thumb_ops.h", "recomp_rt.h", "native_glue.c"};
 
     private FastCode() {}

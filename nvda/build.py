@@ -154,7 +154,7 @@ def package():
             # semantics its C includes, and the glue
             rc = "synthDrivers/_classicvoices/recompiler/"
             z.write(os.path.join(ROOT, "tools", "recomp.py"), rc + "recomp.py")
-            for b in ("ios3", "ios4", "ios5", "ios6", "ios70", "ios7", "ios10"):
+            for b in ("ios3", "ios4", "ios5", "ios6", "ios70", "ios7", "ios8", "ios9", "ios10"):
                 z.write(os.path.join(ROOT, "tools", "profiles", b + ".txt"), rc + "profiles/%s.txt" % b)
                 pgo = os.path.join(ROOT, "tools", "pgo", b + ".profdata.gz")  # its speed profile (counts only)
                 if os.path.isfile(pgo):

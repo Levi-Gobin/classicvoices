@@ -33,7 +33,7 @@ ZIG_INDEX = "https://ziglang.org/download/index.json"
 LLVM_MINGW = ("20261006",
               "https://github.com/mstorsjo/llvm-mingw/releases/download/20261006/llvm-mingw-20261006-ucrt-aarch64.zip",
               "9a835d5179c9f3a5a783c11a7f14062a249b4765dd11add64a66786864e82ab2", 185727081)
-STRIPPED = ("ios3", "ios4", "ios5")  # function boundaries from the BL targets (recomp.py --scan-bl)
+STRIPPED = ("ios3", "ios4", "ios5", "ios9")  # function boundaries from the BL targets (recomp.py --scan-bl)
 # Windows: no console window for each compiler run (it would take the focus)
 NO_WINDOW = 0x08000000 if IS_WIN else 0
 # Idle priority (Windows) / nice 19: anything else on the computer, a screen
@@ -74,7 +74,7 @@ PGO_WARNINGS = ["-Wno-profile-instr-unprofiled", "-Wno-profile-instr-out-of-date
 # cvnative_<build>_32.guest says a 32-bit file was built this way.
 GUEST32_FULL = "full"
 SEMANTICS = ("thumb.h", "thumb_ops.h", "recomp_rt.h")
-BUILDS = ("ios3", "ios4", "ios5", "ios6", "ios70", "ios7", "ios10")  # a profile each
+BUILDS = ("ios3", "ios4", "ios5", "ios6", "ios70", "ios7", "ios8", "ios9", "ios10")  # a profile each
 
 
 def cache_dir():

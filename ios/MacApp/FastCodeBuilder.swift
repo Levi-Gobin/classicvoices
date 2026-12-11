@@ -17,8 +17,8 @@ enum FastCodeBuilder {
     }
 
     /// Engines whose function boundaries come from their BL targets (recomp.py --scan-bl).
-    static let stripped: Set<String> = ["ios3", "ios4", "ios5"]
-    static let armBuilds = ["ios3", "ios4", "ios5", "ios6", "ios70", "ios7", "ios10"]
+    static let stripped: Set<String> = ["ios3", "ios4", "ios5", "ios9"]
+    static let armBuilds = ["ios3", "ios4", "ios5", "ios6", "ios70", "ios7", "ios8", "ios9", "ios10"]
     static let macinTalkGens = ["mt104", "mt105", "mt106", "mt107"]
 
     static var sources: URL? { Bundle.main.resourceURL?.appendingPathComponent("FastCode") }

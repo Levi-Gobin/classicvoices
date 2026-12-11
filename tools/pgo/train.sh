@@ -24,7 +24,7 @@ rm -rf "$W"; mkdir -p "$W/obj" "$W/raw" "$W/text" "$W/prof"
 F="-O2 -Icore -w -fno-slp-vectorize -mllvm -enable-newgvn"
 
 echo "compiling the fast code with counters"
-for g in gen gen3 gen4 gen5 gen7 gen70 gen10; do
+for g in gen gen3 gen4 gen5 gen7 gen70 gen8 gen9 gen10; do
     mkdir -p "$W/obj/$g"
     ls build/$g/*.c | xargs -P "$(sysctl -n hw.ncpu)" -I{} sh -c \
         "clang $F -fprofile-instr-generate -c {} -o $W/obj/$g/\$(basename {} .c).o"
@@ -84,7 +84,7 @@ LLVM_PROFILE_FILE="$PWD/$W/raw/\$1-%p.profraw" CLASSICVOICES_DATA="$DATA" "$PWD/
     "\$(cat "$PWD/$W/text/\$3.txt")" > /dev/null 2>&1 || echo "\$2 failed (\$?)"
 EOF
 # not iOS 3: its profile made it no faster (total +1.5%, first sound the same), so it has none
-for eng in ios4 ios5 ios6 ios7 ios70 ios10; do
+for eng in ios4 ios5 ios6 ios7 ios70 ios8 ios9 ios10; do
     grep "^$eng " "$W/jobs.txt" | xargs -P "$JOBS" -n 3 sh "$W/one.sh"
     if ls "$W/raw/$eng"-*.profraw > /dev/null 2>&1; then
         xcrun llvm-profdata merge --sparse -o "$W/prof/$eng.profdata" "$W/raw/$eng"-*.profraw

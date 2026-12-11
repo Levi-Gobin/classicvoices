@@ -821,7 +821,7 @@ final class Recompiler {
 
     /** Builds whose indirect calls to leaves pass a copy of the registers (recomp.py ICALL_COPY_BUILDS). */
     static final java.util.List<String> ICALL_COPY_BUILDS =
-            java.util.Arrays.asList("ios3", "ios4", "ios5", "ios6", "ios70", "ios7", "ios10");
+            java.util.Arrays.asList("ios3", "ios4", "ios5", "ios6", "ios70", "ios7", "ios8", "ios9", "ios10");
 
     /**
      * The instructions reachable from root if they make a leaf: no calls, no
