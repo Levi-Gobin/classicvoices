@@ -817,7 +817,7 @@ static void finish(Sink *k, int pause_ms) {
 // natural silence between them kept (no punctuation is added).
 // Engines that understand ESC\pitch\ (iOS 6) keep it inline; older ones
 // ignore it, so a pitch change starts a new call, joined with <= 100 ms.
-// The iOS 7 (7.0.6 and 7.1.2) and 10 engines take pitch as percent of normal (50-200,
+// The iOS 7 (7.0.6 and 7.1.2), 8, 9 and 10 engines take pitch as percent of normal (50-200,
 // 100 = normal; measured linear in F0) instead of 1-100 with 50 = normal.
 // Text arrives with the 1-100 scale; convert an engine value to percent.
 static int pitch_value_to_percent(int v) {
@@ -1786,7 +1786,9 @@ static void *worker(void *arg) {
             // iOS 5-7 engines (Vocalizer 5.2.3) understand inline pitch commands
             char eb[16];
             engine_build(lang, eb, sizeof eb);
-            int percent = strcmp(eb, "ios7") == 0 || strcmp(eb, "ios70") == 0 || strcmp(eb, "ios10") == 0;
+            // iOS 7 on (7.0.6, 7.1.2, 8, 9, 10) take pitch as percent of normal
+            int percent = strcmp(eb, "ios7") == 0 || strcmp(eb, "ios70") == 0 || strcmp(eb, "ios8") == 0 ||
+                          strcmp(eb, "ios9") == 0 || strcmp(eb, "ios10") == 0;
             // With a fallback voice, pitch commands split the text so each
             // piece can go to the right engine.
             int inline_pitch = (percent || strcmp(eb, "ios5") == 0 || strcmp(eb, "ios6") == 0) && !fallback[0];
