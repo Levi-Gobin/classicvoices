@@ -674,6 +674,12 @@ class DictsDialog(wx.Dialog):
         self.voiceChoice = wx.Choice(self, name="Voice for previews")
         self.voiceChoice.Bind(wx.EVT_CHOICE, lambda evt: self.voice_changed())
         main.Add(self.voiceChoice, flag=wx.EXPAND | wx.ALL, border=5)
+        # narrows the entries list to those whose pattern or replacement contains its text
+        main.Add(wx.StaticText(self, label="Searc&h:"), flag=wx.LEFT | wx.TOP, border=5)
+        self.search = wx.TextCtrl(self, name="Search")
+        self._search_timer = None
+        self.search.Bind(wx.EVT_TEXT, self.onSearch)
+        main.Add(self.search, flag=wx.EXPAND | wx.ALL, border=5)
         main.Add(wx.StaticText(self, label="&Entries:"), flag=wx.LEFT | wx.TOP, border=5)
         self.list = wx.ListBox(self, size=(620, 300), name="Entries")
         self.list.Bind(wx.EVT_LISTBOX, lambda evt: self.update_buttons())
@@ -792,8 +798,18 @@ class DictsDialog(wx.Dialog):
             pattern=e.pattern, replacement=e.replacement if e.replacement else "(nothing)", kind=kind,
             case=", case sensitive" if e.case else "", whose=WHOSE[r.origin].lower())
 
+    def onSearch(self, evt):
+        # after a pause in typing, so a long dictionary isn't refilled at every key
+        if self._search_timer is not None:
+            self._search_timer.Stop()
+        self._search_timer = wx.CallLater(300, self.fill)
+
     def fill(self, select=None):
-        self.rows = cv_dicts.rows(self.data, self.name)
+        rows = cv_dicts.rows(self.data, self.name)
+        query = self.search.GetValue().strip().lower()
+        if query:
+            rows = [r for r in rows if query in r.entry.pattern.lower() or query in r.entry.replacement.lower()]
+        self.rows = rows
         self.list.Set([self._row_label(r) for r in self.rows])
         if self.rows:
             at = next((i for i, r in enumerate(self.rows) if r.entry.key == select), 0) if select else 0

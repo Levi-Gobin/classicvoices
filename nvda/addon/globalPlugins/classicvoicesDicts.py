@@ -619,6 +619,12 @@ class DictsDialog(wx.Dialog):
         self.file.SetSelection(self._default_name())
         self.file.Bind(wx.EVT_CHOICE, lambda evt: self.fill())
         main.Add(self.file, flag=wx.EXPAND | wx.ALL, border=5)
+        # Translators: label of the field narrowing the entries list to those containing its text.
+        main.Add(wx.StaticText(self, label=_("Searc&h:")), flag=wx.LEFT | wx.TOP, border=5)
+        self.search = wx.TextCtrl(self)
+        self._search_timer = None
+        self.search.Bind(wx.EVT_TEXT, self.onSearch)
+        main.Add(self.search, flag=wx.EXPAND | wx.ALL, border=5)
         # Translators: label of the list of entries.
         main.Add(wx.StaticText(self, label=_("&Entries:")), flag=wx.LEFT | wx.TOP, border=5)
         self.list = wx.ListCtrl(self, style=wx.LC_REPORT | wx.LC_SINGLE_SEL, size=(620, 300))
@@ -677,8 +683,18 @@ class DictsDialog(wx.Dialog):
     def name(self):
         return self.names[self.file.GetSelection()]
 
+    def onSearch(self, evt):
+        # after a pause in typing, so a long dictionary isn't refilled at every key
+        if self._search_timer is not None:
+            self._search_timer.Stop()
+        self._search_timer = wx.CallLater(300, self.fill)
+
     def fill(self, select=None):
-        self.rows = cv_dicts.rows(self.data, self.name)
+        rows = cv_dicts.rows(self.data, self.name)
+        query = self.search.GetValue().strip().lower()
+        if query:  # the entries whose pattern or replacement contains it
+            rows = [r for r in rows if query in r.entry.pattern.lower() or query in r.entry.replacement.lower()]
+        self.rows = rows
         self.list.DeleteAllItems()
         kinds = {0: _("Anywhere"), 1: _("Regular expression"), 2: _("Whole word")}
         # Translators: who an entry is from, in the entries list.
