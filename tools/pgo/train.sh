@@ -64,7 +64,11 @@ with open(W + '/jobs.txt', 'w') as jobs:
         lang, key = f[1], f[2]
         build = key.split('/')[0]
         # the engine each voice runs on (core/vxstream.c engine_build)
-        if build.startswith('mac109'):
+        if build.startswith('mac101') or build == 'ios10m' or build == 'siri10':
+            eng = 'ios10'  # Yosemite to Sierra, iOS 10's Mac-style voices and Siri: iOS 10's engine
+        elif build == 'siri8':
+            eng = 'ios8'
+        elif build.startswith('mac109'):
             eng = 'ios7' if key.endswith('Compact') else 'ios10'
         elif build.startswith('mac'):
             eng = 'ios6'
