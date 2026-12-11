@@ -46,6 +46,8 @@ targetTemplates:
         compilerFlags: ["-fno-slp-vectorize", "-mllvm", "-enable-newgvn", "-fprofile-instr-use=$(SRCROOT)/../build/pgo/ios7.profdata", "-Wno-profile-instr-unprofiled", "-Wno-profile-instr-out-of-date", "-Wno-profile-instr-missing"]
       - path: ../build/gen70
         compilerFlags: ["-fno-slp-vectorize", "-mllvm", "-enable-newgvn", "-fprofile-instr-use=$(SRCROOT)/../build/pgo/ios70.profdata", "-Wno-profile-instr-unprofiled", "-Wno-profile-instr-out-of-date", "-Wno-profile-instr-missing"]
+      - path: ../build/gen8
+        compilerFlags: ["-fno-slp-vectorize", "-mllvm", "-enable-newgvn", "-fprofile-instr-use=$(SRCROOT)/../build/pgo/ios8.profdata", "-Wno-profile-instr-unprofiled", "-Wno-profile-instr-out-of-date", "-Wno-profile-instr-missing"]
       - path: ../build/gen9
         compilerFlags: ["-fno-slp-vectorize", "-mllvm", "-enable-newgvn", "-fprofile-instr-use=$(SRCROOT)/../build/pgo/ios9.profdata", "-Wno-profile-instr-unprofiled", "-Wno-profile-instr-out-of-date", "-Wno-profile-instr-missing"]
       - path: ../build/gen10
