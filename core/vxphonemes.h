@@ -35,6 +35,11 @@ int vx_ipa_has_vowel(const char *ipa);
 // The voice's own sounds (its symbols, space-separated, as vxs_text_xsampa gets them) as X-SAMPA, malloc'd; NULL
 // when one can't be told. Stress isn't known (the engine doesn't report it); English aspiration isn't written.
 char *vx_lhp_to_xsampa(const char *symbols, const char *language);
+// A phoneme spell as Apple's rules write it (L&H+ symbols run together, ' and , for stress, . between syllables,
+// _ or # between words: "'fa&I.nl%)_'k^t") as X-SAMPA with its stress, syllables and word gaps
+// ("'fa&I.nl%)_'k^t" -> "\"faI.nl= \"kVt"); the longest known symbol is taken at each point. malloc'd; NULL if something
+// in it isn't a symbol the voices know.
+char *vx_lhp_span_to_xsampa(const char *span, const char *language);
 
 // X-SAMPA -> IPA (UTF-8, malloc'd); NULL, with the offending byte's offset in
 // *bad (may be NULL), when something in it isn't X-SAMPA.

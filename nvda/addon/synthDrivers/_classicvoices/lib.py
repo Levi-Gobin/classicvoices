@@ -96,6 +96,8 @@ def load():
     lib.vx_lang_choose.restype = c.c_int
     lib.vx_lang_choose.argtypes = [c.c_char_p, c.c_char_p, c.c_char_p, c.POINTER(c.c_char_p),
                                    c.POINTER(c.c_char_p), c.c_size_t]
+    lib.vx_lhp_span_to_xsampa.restype = c.c_void_p
+    lib.vx_lhp_span_to_xsampa.argtypes = [c.c_char_p, c.c_char_p]
     lib.cv_rules_listing.restype = c.c_void_p
     lib.cv_rules_listing.argtypes = [c.c_char_p, c.c_char_p, c.c_char_p, c.c_char_p, c.c_int, c.c_char_p]
     if lib.cv_abi_version() != 11:
@@ -235,6 +237,36 @@ def rules(voices_root, downloads_root, voice_key, language, own=True, pack=None)
         if len(f) == 6:
             out.append(Rule(_unescape(f[0]), f[1], f[2] == "1", f[3] == "1", _unescape(f[4]), _unescape(f[5])))
     return out
+
+
+_ESC = "\x1b"
+
+
+def rule_shown(replacement, language):
+    """A rule's replacement as the dictionaries write it, for showing: Apple's phoneme spells (between ESC/+
+    marks, or after ESC\\toi=lhp\\) as ~~X-SAMPA~~ in the voice's language, with stress, syllables and word
+    gaps, the escapes left out. A spell that can't be read stays as Apple wrote it."""
+    lib = load()
+    t = replacement.replace(_ESC + "\\toi=lhp\\", _ESC + "/+").replace(_ESC + "\\toi=orth\\", _ESC + "/+")
+    out = []
+    while True:
+        i = t.find(_ESC + "/+")
+        if i < 0:
+            break
+        out.append(t[:i])
+        rest = t[i + 3:]
+        j = rest.find(_ESC + "/+")
+        span = rest if j < 0 else rest[:j]
+        p = lib.vx_lhp_span_to_xsampa(span.encode("utf-8"), (language or "en-US").encode("utf-8"))
+        if p:
+            try:
+                out.append("~~%s~~" % ctypes.string_at(p).decode("utf-8", "replace"))
+            finally:
+                lib.cv_free(p)
+        else:
+            out.append(span)
+        t = "" if j < 0 else rest[j + 3:]
+    return ("".join(out) + t).replace(_ESC, "")
 
 
 def _disabled_path(voices_root, file, voice_key=None):

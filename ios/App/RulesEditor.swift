@@ -88,7 +88,8 @@ struct RulesEditor: View {
     }
 
     /// The replacement as the dictionaries write it: Apple's phonemes (L&H+ between ESC/+ marks, or after
-    /// ESC\toi=lhp\) as ~~X-SAMPA~~ in the voice's language (vx_lhp_to_xsampa), the escape left out.
+    /// ESC\toi=lhp\) as ~~X-SAMPA~~ in the voice's language, with their stress, syllables and word gaps
+    /// (vx_lhp_span_to_xsampa), the escape left out.
     private func shownReplacement(_ r: PronunciationRules.Info) -> String {
         let esc = "\u{1b}"
         var t = r.replacement.replacingOccurrences(of: esc + "\\toi=lhp\\", with: esc + "/+")
@@ -100,7 +101,7 @@ struct RulesEditor: View {
             let rest = t[open.upperBound...]
             let close = rest.range(of: esc + "/+")
             let symbols = String(close.map { rest[..<$0.lowerBound] } ?? rest)
-            if let c = vx_lhp_to_xsampa(symbols, lang) {
+            if let c = vx_lhp_span_to_xsampa(symbols, lang) {
                 out += "~~" + String(cString: c) + "~~"
                 free(c)
             } else {

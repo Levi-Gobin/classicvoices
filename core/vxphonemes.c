@@ -1167,6 +1167,7 @@ static const XS kXsampa[] = {
     {"`", "˞"}, {"_G", "ˠ"}, {"_?\\", "ˤ"}, {"_t", "\xcc\xa4"}, {"_^", "\xcc\xaf"}, {"_}", "\xcc\x9a"}, {"_r", "\xcc\x9d"},
     {"*", "\xcd\x88"},  // not X-SAMPA's own: tense, as Korean linguistics writes it (p* for p͈)
     {" ", " "}, {"-", ""},
+    {"g", "g"},  // the plain letter g, which IPA text is often written with (after ɡ, which X-SAMPA reads it as)
 };
 
 // --- the other way: the voice's own sounds as X-SAMPA (the dictionary editors' Convert to Phonemes)
@@ -1185,6 +1186,7 @@ static int symbol_ipa(const char *y, int english, Str *o) {
         {"$", 0x259}, {"E0", 0x25C}, {"A", 0x251}, {"O", 0x254}, {"^", 0x28C}, {"@", 0xE6}, {"U", 0x28A}, {"I", 0x26A},
         {"E", 0x25B}, {"R+", 0x279}, {"r6", 0x27E}, {"nK", 0x14B}, {"J", 0x272}, {"S", 0x283}, {"Z", 0x292},
         {"T", 0x3B8}, {"D", 0xF0}, {"x", 'x'}, {"?", 0x294}, {"l", 'l'},
+        {"P", 0x278},  // Japanese's ɸ (fu), the only sound spelt P
     };
     for (size_t i = 0; i < sizeof kPrefer / sizeof *kPrefer; i++)
         if (!strcmp(y, kPrefer[i].y)) {
@@ -1273,6 +1275,44 @@ char *vx_lhp_to_xsampa(const char *symbols, const char *language) {
     char *x = ipa_to_xsampa(ipa.s ? ipa.s : "");
     free(ipa.s);
     if (x && english)  // English writes its r as plain r (kLang), the trill's symbol
+        for (char *r = x; (r = strstr(r, "r\\")) != NULL;)
+            if (r[2] == '`') r += 3;
+            else memmove(r + 1, r + 2, strlen(r + 2) + 1);
+    return x;
+}
+
+char *vx_lhp_span_to_xsampa(const char *span, const char *language) {
+    int english = language && (language[0] == 'e' || language[0] == 'E') && (language[1] == 'n' || language[1] == 'N');
+    Str ipa = {0};
+    size_t n = strlen(span);
+    int gap = 0;  // a word gap waiting (written once, and not at either end)
+    for (size_t i = 0; i < n;) {
+        char c = span[i];
+        if (c == '_' || c == '#' || c == ' ' || c == '\t') { gap = ipa.n > 0; i++; continue; }
+        if (c == '%' && span[i + 1] == '>') { put_cp(&ipa, 0x325); i += 2; continue; }  // devoiced (Japanese's ku̥)
+        if (gap) { str_puts(&ipa, " "); gap = 0; }
+        if (c == '\'') { put_cp(&ipa, 0x2C8); i++; continue; }  // primary stress
+        if (c == ',') { put_cp(&ipa, 0x2CC); i++; continue; }   // secondary stress
+        if (c == '.') { str_puts(&ipa, "."); i++; continue; }   // syllable break
+        // the longest symbol the voices know from here (Apple writes the symbols run together)
+        size_t run = 0;
+        while (i + run < n && !strchr("_# \t'.,", span[i + run]) && !(span[i + run] == '%' && span[i + run + 1] == '>')) run++;
+        size_t got = 0;
+        for (size_t l = run < 15 ? run : 15; l > 0 && !got; l--) {
+            char tok[16];
+            memcpy(tok, span + i, l);
+            tok[l] = 0;
+            size_t mark = ipa.n;
+            if (symbol_ipa(tok, english, &ipa)) got = l;
+            else ipa.n = mark;
+        }
+        if (!got) { free(ipa.s); return NULL; }
+        i += got;
+    }
+    str_add(&ipa, "", 0);
+    char *x = ipa_to_xsampa(ipa.s ? ipa.s : "");
+    free(ipa.s);
+    if (x && english)  // as vx_lhp_to_xsampa: English's r as plain r
         for (char *r = x; (r = strstr(r, "r\\")) != NULL;)
             if (r[2] == '`') r += 3;
             else memmove(r + 1, r + 2, strlen(r + 2) + 1);
