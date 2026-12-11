@@ -47,7 +47,6 @@ NATIVE_TABLE(ios5)
 NATIVE_TABLE(ios6)
 NATIVE_TABLE(ios7)
 NATIVE_TABLE(ios70)
-NATIVE_TABLE(ios8)
 NATIVE_TABLE(ios9)
 NATIVE_TABLE(ios10)
 #endif
@@ -69,7 +68,7 @@ static void install_native(Vx *vx, const char *build) {
         {"ios3", vx_native_ios3, &vx_native_ios3_count}, {"ios4", vx_native_ios4, &vx_native_ios4_count},
         {"ios5", vx_native_ios5, &vx_native_ios5_count}, {"ios6", vx_native_ios6, &vx_native_ios6_count},
         {"ios7", vx_native_ios7, &vx_native_ios7_count}, {"ios70", vx_native_ios70, &vx_native_ios70_count},
-        {"ios8", vx_native_ios8, &vx_native_ios8_count}, {"ios9", vx_native_ios9, &vx_native_ios9_count},
+        {"ios9", vx_native_ios9, &vx_native_ios9_count},
         {"ios10", vx_native_ios10, &vx_native_ios10_count},
     };
     for (size_t i = 0; i < sizeof tabs / sizeof tabs[0]; i++)
