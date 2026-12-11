@@ -50,6 +50,7 @@ final class Library {
         new Version("ios10", "iOS 10", "10.3.4", false, "ios10"),
         new Version("siri7", "iOS 7 Siri", "7.1.2", false, "ios7"),
         new Version("siri8", "iOS 8 Siri", "8.4.1", false, "ios8"),
+        new Version("siri9", "iOS 9 Siri", "9.3.5", false, "ios9"),
         new Version("siri10", "iOS 10 Siri", "10.3.4", false, "ios10"),
         new Version("mac107", "Lion", "10.7", true, "ios5", "ios6"),
         new Version("mac108", "Mountain Lion", "10.8", true, "ios6", IOS7),
@@ -146,8 +147,18 @@ final class Library {
             } else if (d.kind.equals("siri")) {
                 boolean compact = d.name.endsWith("Compact");
                 boolean own10 = d.build.equals("ios10m");  // iOS 10's own Mac-style voices, listed with iOS 10
-                out.add(new Item(d.build + "/" + d.name, version(own10 ? "ios10" : d.build), compact ? d.name.substring(0, d.name.length() - 7) : d.name,
-                        compact ? "compact" : own10 ? "premium" : "enhanced", d.locale, false, false, d.size, d));
+                String shown = compact ? d.name.substring(0, d.name.length() - 7) : d.name;
+                if (own10) {
+                    out.add(new Item(d.build + "/" + d.name, version("ios10"), shown, compact ? "compact" : "premium",
+                            d.locale, false, false, d.size, d));
+                    continue;
+                }
+                // under its release and each other one that has the recording (one download; iOS 9's are iOS 10's)
+                for (String release : new String[] {"siri7", "siri8", "siri9", "siri10"}) {
+                    if (!Native.siriFolder(release, d.name).equals(d.build)) continue;
+                    out.add(new Item(release + "/" + d.name, version(release), shown, compact ? "compact" : "enhanced",
+                            d.locale, false, false, d.size, d));
+                }
             } else if (d.kind.equals("compacts")) {  // one download brings all of them
                 Map<String, String> locales;
                 try {

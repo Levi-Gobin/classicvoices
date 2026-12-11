@@ -30,6 +30,7 @@ struct VoiceVersion: Identifiable, Hashable {
         .init(id: "ios10", platform: .iOS, name: "iOS 10", number: "10.3.4", builds: ["ios10", "ios10m"]),
         .init(id: "siri7", platform: .iOS, name: "iOS 7 Siri", number: "7.1.2", builds: ["siri7"]),
         .init(id: "siri8", platform: .iOS, name: "iOS 8 Siri", number: "8.4.1", builds: ["siri8"]),
+        .init(id: "siri9", platform: .iOS, name: "iOS 9 Siri", number: "9.3.5", builds: ["siri9"]),
         .init(id: "siri10", platform: .iOS, name: "iOS 10 Siri", number: "10.3.4", builds: ["siri10"]),
         .init(id: "tiger", platform: .macOS, name: "Tiger", number: "10.4", builds: ["mt104"]),
         .init(id: "leopard", platform: .macOS, name: "Leopard", number: "10.5", builds: ["mt105"]),
@@ -202,10 +203,9 @@ final class VoiceLibrary {
             }
         }
         for v in SiriDownloads.catalog where v.releaseKey != "ios10m" {
-            // a recording is listed under its release and under each later one that kept it (one download)
-            for release in ["siri7", "siri8", "siri10"] where release == v.releaseKey
-                || (["siri7", "siri8", "siri10"].firstIndex(of: release)! > ["siri7", "siri8", "siri10"].firstIndex(of: v.releaseKey)!
-                    && VoiceCatalog.siriFolder(release, v.folder) == v.releaseKey) {
+            // a recording is listed under its release and under each other one that has it (one download; iOS 9's
+            // are iOS 10's)
+            for release in ["siri7", "siri8", "siri9", "siri10"] where VoiceCatalog.siriFolder(release, v.folder) == v.releaseKey {
                 guard let version = VoiceVersion.of(build: release) else { continue }
                 let id = "com.levigobin.ClassicVoices.\(release).\(v.folder)"
                 if var item = byID[id] {

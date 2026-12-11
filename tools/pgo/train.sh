@@ -68,6 +68,8 @@ with open(W + '/jobs.txt', 'w') as jobs:
             eng = 'ios10'  # Yosemite to Sierra, iOS 10's Mac-style voices and Siri: iOS 10's engine
         elif build == 'siri8':
             eng = 'ios8'
+        elif build == 'siri9':
+            eng = 'ios9'
         elif build.startswith('mac109'):
             eng = 'ios7' if key.endswith('Compact') else 'ios10'
         elif build.startswith('mac'):

@@ -83,18 +83,18 @@ def siri_folder(entry):
     return entry["name"] + ("Compact" if entry["footprint"] == "compact" else "")
 
 
-# iOS 8's and 10's Siri voices run on their own engine; the ones whose recordings that release didn't change
-# are the earlier release's download (core/vxstream.c vxs_siri_folder, the same lists).
-SIRI_RELEASES = (("siri8", "ios8", "iOS 8 Siri"), ("siri10", "ios10", "iOS 10 Siri"))
+# iOS 8's, 9's and 10's Siri voices run on their own engine; the ones whose recordings that release didn't change
+# are another release's download (core/vxstream.c vxs_siri_folder, the same lists; iOS 9's are iOS 10's).
+SIRI_RELEASES = (("siri8", "ios8", "iOS 8 Siri"), ("siri9", "ios9", "iOS 9 Siri"), ("siri10", "ios10", "iOS 10 Siri"))
 _SIRI_NEW8 = ("Gordon", "GordonCompact", "MartinCompact", "Nicky", "NickyCompact")
 _SIRI_NEW10 = ("MartinCompact", "Nicky", "NickyCompact")
 
 
 def siri_release_folder(release, folder):
     """The Downloads folder ("siri7", "siri8", "siri10") holding a Siri voice of a release."""
-    if release == "siri10" and folder in _SIRI_NEW10:
+    if release in ("siri9", "siri10") and folder in _SIRI_NEW10:
         return "siri10"
-    if release in ("siri8", "siri10") and folder in _SIRI_NEW8:
+    if release in ("siri8", "siri9", "siri10") and folder in _SIRI_NEW8:
         return "siri8"
     return "siri7"
 

@@ -213,6 +213,8 @@ static void engine_build(const char *key, char *out, size_t cap) {
         snprintf(out, cap, "ios6");
     } else if (strncmp(key, "siri8/", 6) == 0) {
         snprintf(out, cap, "ios8");   // iOS 8's Siri voices: its own engine
+    } else if (strncmp(key, "siri9/", 6) == 0) {
+        snprintf(out, cap, "ios9");
     } else if (strncmp(key, "siri10/", 7) == 0) {
         snprintf(out, cap, "ios10");
     } else if (strncmp(key, "siri7/", 6) == 0) {
@@ -237,11 +239,13 @@ static void engine_build(const char *key, char *out, size_t cap) {
 static _Thread_local char g_open_ldir[1200];
 
 // Recordings iOS 8 and 10 changed (Apple's CustomVoice compatibility 3 and 5 against 1/2, by the zips' CRCs):
-// every other Siri voice of those releases is iOS 7's download (Gordon in iOS 10 is iOS 8's).
+// every other Siri voice of those releases is iOS 7's download (Gordon in iOS 10 is iOS 8's). iOS 9.3.5 asks
+// for compatibility 1-5 and takes the newest, so its Siri voices are iOS 10's recordings (Apple no longer
+// lists the compatibility 4 ones), said with iOS 9's engine; they have no download of their own.
 const char *vxs_siri_folder(const char *release, const char *folder) {
     static const char *const new8[] = {"Gordon", "GordonCompact", "MartinCompact", "Nicky", "NickyCompact", NULL};
     static const char *const new10[] = {"MartinCompact", "Nicky", "NickyCompact", NULL};
-    int r10 = !strcmp(release, "siri10"), r8 = !strcmp(release, "siri8");
+    int r10 = !strcmp(release, "siri10") || !strcmp(release, "siri9"), r8 = !strcmp(release, "siri8");
     for (int i = 0; r10 && new10[i]; i++) if (!strcmp(folder, new10[i])) return "siri10";
     for (int i = 0; (r8 || r10) && new8[i]; i++) if (!strcmp(folder, new8[i])) return "siri8";
     return "siri7";
@@ -267,8 +271,8 @@ static Vx *open_engine(const char *root, const char *asset_root, const char *key
     snprintf(build, sizeof build, "%.*s", (int)(slash - key), key);
     snprintf(lang, sizeof lang, "%s", slash + 1);
     char voiced[1100], ldir[1200], cdir[1100];
-    if (strcmp(build, "siri8") == 0 || strcmp(build, "siri10") == 0) {
-        const char *eng = build[4] == '8' ? "ios8" : "ios10";
+    if (strcmp(build, "siri8") == 0 || strcmp(build, "siri9") == 0 || strcmp(build, "siri10") == 0) {
+        const char *eng = build[4] == '8' ? "ios8" : build[4] == '9' ? "ios9" : "ios10";
         snprintf(voiced, sizeof voiced, "%s/%s/voiced", root, eng);
         snprintf(ldir, sizeof ldir, "%s/%s/%s", asset_root, vxs_siri_folder(build, lang), lang);
         snprintf(cdir, sizeof cdir, "%s/%s/TTSResources/common", root, eng);

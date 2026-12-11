@@ -514,8 +514,9 @@ static int era_file(const char *voices_root, const char *downloads_root, const c
         return exists(out);
     }
     if (!language || !*language) return 0;
-    if (!strncmp(voice_key, "siri8/", 6) || !strncmp(voice_key, "siri10/", 7)) {  // their release's rules
-        snprintf(out, cap, "%s/%s/TTSResources/%s/user_rules.txt", voices_root, voice_key[4] == '8' ? "ios8" : "ios10", language);
+    if (!strncmp(voice_key, "siri8/", 6) || !strncmp(voice_key, "siri9/", 6) || !strncmp(voice_key, "siri10/", 7)) {  // their release's rules
+        snprintf(out, cap, "%s/%s/TTSResources/%s/user_rules.txt", voices_root,
+                 voice_key[4] == '8' ? "ios8" : voice_key[4] == '9' ? "ios9" : "ios10", language);
         return exists(out);
     }
     if (!strncmp(voice_key, "siri7/", 6)) {  // iOS 7's Siri voices: iOS 7.0's rules for the language

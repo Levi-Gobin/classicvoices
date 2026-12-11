@@ -373,10 +373,12 @@ size_t cv_scan_voices(const char *voices_root, const char *downloads_root, CvVoi
         }
         free(seen);
     }
-    // iOS 8's and 10's Siri voices, on their own engines: every Siri download whose recordings that release had
-    // (vxs_siri_folder: the unchanged ones are iOS 7's downloads)
-    for (int rel = 0; rel < 2 && downloads_root; rel++) {
-        const char *release = rel ? "siri10" : "siri8", *engine = rel ? "ios10" : "ios8", *label = rel ? "iOS 10 Siri" : "iOS 8 Siri";
+    // iOS 8's, 9's and 10's Siri voices, on their own engines: every Siri download whose recordings that release
+    // had (vxs_siri_folder: the unchanged ones are earlier releases' downloads; iOS 9 has none of its own)
+    for (int rel = 0; rel < 3 && downloads_root; rel++) {
+        static const char *const rels[] = {"siri8", "siri9", "siri10"}, *const engs[] = {"ios8", "ios9", "ios10"},
+                          *const labels[] = {"iOS 8 Siri", "iOS 9 Siri", "iOS 10 Siri"};
+        const char *release = rels[rel], *engine = engs[rel], *label = labels[rel];
         if (!has_engine(voices_root, engine)) continue;
         const char *folders[] = {"siri7", "siri8", "siri10"};
         for (int fi = 0; fi < 3; fi++) {
@@ -469,7 +471,7 @@ const CvVoice *cv_find_voice(const CvVoice *v, size_t n, const char *name_or_key
 static const CvVoice *g_order_v;
 
 static int release_rank(const char *key) {
-    static const char *order[] = {"ios3", "ios4", "ios5", "ios6", "ios70", "ios7", "ios8", "ios9", "ios10", "siri7", "siri8", "siri10", "ios10m", "mac107", "mac108", "mac109", "mac1010", "mac1011", "mac1012"};
+    static const char *order[] = {"ios3", "ios4", "ios5", "ios6", "ios70", "ios7", "ios8", "ios9", "ios10", "siri7", "siri8", "siri9", "siri10", "ios10m", "mac107", "mac108", "mac109", "mac1010", "mac1011", "mac1012"};
     size_t bl = strcspn(key, "/");
     if (bl && key[bl - 1] == 'e' && !strncmp(key, "ios", 3)) bl--;  // "ios6e": the iOS 6 release
     for (size_t i = 0; i < sizeof order / sizeof order[0]; i++)
@@ -511,6 +513,7 @@ const char *cv_voice_build(const CvVoice *v) {
     if (!strncmp(k, "mac10", 5)) return "ios6";
     if (!strncmp(k, "siri7/", 6)) return "ios7";  // 7.1.2's engine (7.0.6's runs the iOS 7.0 voices)
     if (!strncmp(k, "siri8/", 6)) return "ios8";
+    if (!strncmp(k, "siri9/", 6)) return "ios9";
     if (!strncmp(k, "mac101", 6) || !strncmp(k, "ios10m/", 7)) return "ios10";
     if (!strncmp(k, "siri10/", 7)) return "ios10";
     for (size_t i = 0; i < sizeof builds / sizeof builds[0]; i++) {

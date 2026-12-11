@@ -42,6 +42,7 @@ VERSIONS = [
     Version("ios10", "iOS 10", "ios", ["ios10"], "10.3.4"),
     Version("siri7", "iOS 7 Siri", "ios", ["ios7"], "7.1.2"),
     Version("siri8", "iOS 8 Siri", "ios", ["ios8"], "8.4.1"),
+    Version("siri9", "iOS 9 Siri", "ios", ["ios9"], "9.3.5"),
     Version("siri10", "iOS 10 Siri", "ios", ["ios10"], "10.3.4"),
     Version("mac107", "Lion", "mac", ["ios5", "ios6"], "10.7"),
     Version("mac108", "Mountain Lion", "mac", ["ios6", IOS7], "10.8"),
@@ -225,7 +226,7 @@ class Library:
                 b = build[:-1]
                 items.append(Item(key, VERSION[b], name, "enhanced", v.language, "installed",
                                   folder_size(os.path.join(dr, cv_voices.enhanced_folder(b), rest)), kind_of=(b, rest)))
-            elif build in (cv_voices.SIRI, "siri8", "siri10"):  # siri7/<Voice>[Compact] ...
+            elif build in (cv_voices.SIRI, "siri8", "siri9", "siri10"):  # siri7/<Voice>[Compact] ...
                 where = build if build == cv_voices.SIRI else cv_voices.siri_release_folder(build, rest)
                 items.append(Item(key, VERSION[build], name, "compact" if rest.endswith("Compact") else "enhanced",
                                   v.language, "installed", folder_size(os.path.join(dr, where, rest)),
@@ -277,14 +278,20 @@ class Library:
                                   cv_compacts.download_size(era), entry=("compacts", {"era": era}), needs=needs))
         for e in cv_voices.siri_catalog():
             folder = cv_voices.siri_folder(e)
-            release = e.get("release", cv_voices.SIRI)
-            key = "%s/%s" % (release, folder)
-            if key in have or not cv_firmware.language_wanted(e["locale"], wanted):
+            own = e.get("release", cv_voices.SIRI)
+            if not cv_firmware.language_wanted(e["locale"], wanted):
                 continue
-            needs = self.firmware_missing(VERSION[release])
-            items.append(Item(key, VERSION[release], e["name"],
-                              "compact" if e["footprint"] == "compact" else "enhanced", e["locale"],
-                              "needs" if needs else "available", e["size"], entry=("siri", e), needs=needs))
+            # under its release and each other one that has the recording (one download; iOS 9's are iOS 10's)
+            for release in (cv_voices.SIRI,) + tuple(r for r, _, _ in cv_voices.SIRI_RELEASES):
+                if cv_voices.siri_release_folder(release, folder) != own:
+                    continue
+                key = "%s/%s" % (release, folder)
+                if key in have:
+                    continue
+                needs = self.firmware_missing(VERSION[release])
+                items.append(Item(key, VERSION[release], e["name"],
+                                  "compact" if e["footprint"] == "compact" else "enhanced", e["locale"],
+                                  "needs" if needs else "available", e["size"], entry=("siri", e), needs=needs))
         with self._lock:
             for it in items:
                 it.job = next((j for j in self.jobs if j.key == self._job_key(it)), None)
@@ -395,6 +402,9 @@ class Library:
         """A release's compacts come in one download, whichever of them is chosen."""
         if item.entry and item.entry[0] == "compacts":
             return "compacts:" + item.entry[1]["era"]
+        if item.entry and item.entry[0] == "siri":  # one download for each release that has the recording
+            e = item.entry[1]
+            return "siri:%s/%s" % (e.get("release", cv_voices.SIRI), cv_voices.siri_folder(e))
         return item.id
 
     def toggle_download(self, item):
@@ -408,7 +418,7 @@ class Library:
             return
         dr = system.downloads_root()
         run = lambda job: cv_download.download(kind, entry, dr, job.progress)  # noqa: E731
-        self._queue(Job("download", item.id, item.title, item.size, run))
+        self._queue(Job("download", key, item.title, item.size, run))
 
     def _queue_compacts(self, era):
         label = "Mac OS X %s compact voices" % VERSION[era].name

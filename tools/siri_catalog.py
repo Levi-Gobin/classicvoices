@@ -12,7 +12,9 @@ added) need it: "needs": "ios7". The others also run on 7.0.6's engine where
 7.1.2's isn't imported. Also the iOS 8 (compatibility 3) and iOS 10 (5) postings whose recordings are new
 in that release ("release": "siri8" / "siri10", downloaded into Downloads/<release>/): Gordon and Nicky and
 Martin's compact in iOS 8, Nicky and Martin's compact again in iOS 10 (core/vxstream.c vxs_siri_folder lists
-them; every other voice of those releases is the earlier download, said with that release's engine).
+them; every other voice of those releases is the earlier download, said with that release's engine). iOS 9.3.5
+asks for compatibility 1-5 and takes the newest (iOS 8.4.1: 1-4); Apple no longer lists compatibility 4, so
+iOS 9's Siri voices ("siri9") are the compatibility 5 recordings on iOS 9's engine, with no downloads of their own.
 
 Usage: siri_catalog.py <out.json> [catalog.xml]
 """

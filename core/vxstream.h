@@ -15,7 +15,7 @@ typedef struct VxStream VxStream;
 // `voiced` and TTSResources/<lang>/... Voices are addressed as "<build>/<lang>".
 VxStream *vxs_create(const char *root);
 
-// The Siri voices of iOS 8 and 10 ("siri8/Nicky", "siri10/GordonCompact") run on their own release's engine;
+// The Siri voices of iOS 8, 9 and 10 ("siri8/Nicky", "siri10/GordonCompact") run on their own release's engine;
 // a voice whose recordings that release didn't change is the earlier release's download. The Downloads folder
 // release ("siri7", "siri8" or "siri10") holding `folder` for `release`.
 const char *vxs_siri_folder(const char *release, const char *folder);

@@ -103,9 +103,11 @@ enum VoiceCatalog {
     /// spoken by 7.1.2's engine (vxstream.c open_engine).
     static let siri = (build: "siri7", name: "iOS 7 Siri", version: "7.1.2")
 
-    /// iOS 8's and 10's Siri voices, on their own engines; the ones whose recordings that release didn't change
-    /// are the earlier download (vxs_siri_folder in core/vxstream.c: the voices it lists are new).
+    /// iOS 8's, 9's and 10's Siri voices, on their own engines; the ones whose recordings that release didn't change
+    /// are another release's download (vxs_siri_folder in core/vxstream.c: the voices it lists are new; iOS 9's are
+    /// iOS 10's recordings).
     static let siriReleases = [(build: "siri8", name: "iOS 8 Siri", version: "8.4.1", engine: "ios8"),
+                               (build: "siri9", name: "iOS 9 Siri", version: "9.3.5", engine: "ios9"),
                                (build: "siri10", name: "iOS 10 Siri", version: "10.3.4", engine: "ios10")]
 
     /// The Downloads folder holding a Siri voice of a release ("siri7", "siri8" or "siri10").
@@ -245,7 +247,7 @@ enum VoiceCatalog {
         return out + laterSiriVoices(in: base)
     }
 
-    /// iOS 8's and 10's Siri voices: every downloaded Siri voice whose recordings that release had.
+    /// iOS 8's, 9's and 10's Siri voices: every downloaded Siri voice whose recordings that release had.
     private static func laterSiriVoices(in base: URL) -> [Entry] {
         guard let root else { return [] }
         var out: [Entry] = []
