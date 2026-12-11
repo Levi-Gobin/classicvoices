@@ -423,11 +423,14 @@ static char *slurp(const char *path) {
 static void read_disabled(const char *path, char **ids, size_t *len, char *key, size_t keycap) {
     struct stat st;
     if (stat(path, &st) != 0) return;
-    char stamp[64];
-    snprintf(stamp, sizeof stamp, "%lld:%lld|", (long long)st.st_mtime, (long long)st.st_size);
-    strncat(key, stamp, keycap - strlen(key) - 1);
     char *t = slurp(path);
     if (!t) return;
+    // its date, size and contents (two changes within a second can leave the size alone)
+    uint64_t h = 0xcbf29ce484222325ULL;
+    for (const char *c = t; *c; c++) h = (h ^ (unsigned char)*c) * 0x100000001b3ULL;
+    char stamp[80];
+    snprintf(stamp, sizeof stamp, "%lld:%lld:%016llx|", (long long)st.st_mtime, (long long)st.st_size, (unsigned long long)h);
+    strncat(key, stamp, keycap - strlen(key) - 1);
     char *save = NULL;
     for (char *line = strtok_r(t, "\r\n", &save); line; line = strtok_r(NULL, "\r\n", &save)) {
         while (isspace((unsigned char)*line)) line++;

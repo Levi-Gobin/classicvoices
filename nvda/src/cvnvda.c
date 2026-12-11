@@ -12,7 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define CV_ABI 10  // 4: vxs_set_apple_tone; 5: vxs_set_steady_pauses, vxs_set_spelling_pauses;
+#define CV_ABI 11  // 11: cv_rules_listing; 4: vxs_set_apple_tone; 5: vxs_set_steady_pauses, vxs_set_spelling_pauses;
                   // 6: vxs_take_notice, vxs_set_safe_voice; 7: cv_speech_text; 8: its own entries, community and
                   // dic_text arguments, vx_xsampa_to_ipa, vx_ipa_has_vowel; 9: vxs_set_spell_lowercase; 10: vxs_text_xsampa
 
@@ -46,6 +46,43 @@ char *cv_rules_text(const char *voices_root, const char *downloads_root, const c
                     int own, const char *pack_dir, const char *text) {
     const CvRules *r = cv_rules_for_voice_pack(voices_root, downloads_root, voice_key, language, own, pack_dir);
     return cv_rules_apply(r, text ? text : "");
+}
+
+// Every rule of a voice's set, for the rules editor: a malloc'd UTF-8 text (give back with cv_free), a line per
+// rule, "file TAB id TAB caseless TAB off TAB pattern TAB replacement" (the replacement as meant; tab, newline,
+// carriage return and backslash in the last two written \t \n \r \\). NULL when the voice has no rules.
+typedef struct { char *buf; size_t len, cap; } Text;
+static void text_add(Text *t, const char *s, int escape) {
+    for (; *s; s++) {
+        const char *e = NULL;
+        if (escape) e = *s == '\t' ? "\\t" : *s == '\n' ? "\\n" : *s == '\r' ? "\\r" : *s == '\\' ? "\\\\" : NULL;
+        size_t n = e ? 2 : 1;
+        if (t->len + n + 1 > t->cap) { t->cap = (t->cap + n + 1) * 2; t->buf = realloc(t->buf, t->cap); }
+        if (e) { memcpy(t->buf + t->len, e, 2); } else { t->buf[t->len] = *s; }
+        t->len += n;
+        t->buf[t->len] = 0;
+    }
+}
+static void listing_each(void *ctx, const char *file, const char *id, const char *pattern, const char *replacement,
+                         int caseless, int off) {
+    Text *t = ctx;
+    text_add(t, file, 1);
+    text_add(t, "\t", 0);
+    text_add(t, id, 0);
+    text_add(t, caseless ? "\t1\t" : "\t0\t", 0);
+    text_add(t, off ? "1\t" : "0\t", 0);
+    text_add(t, pattern, 1);
+    text_add(t, "\t", 0);
+    text_add(t, replacement, 1);
+    text_add(t, "\n", 0);
+}
+char *cv_rules_listing(const char *voices_root, const char *downloads_root, const char *voice_key, const char *language,
+                       int own, const char *pack_dir) {
+    const CvRules *r = cv_rules_for_voice_pack(voices_root, downloads_root, voice_key, language, own, pack_dir);
+    if (!r) return NULL;
+    Text t = {calloc(1, 1), 0, 1};
+    cv_rules_list(r, listing_each, &t);
+    return t.buf;
 }
 
 void cv_free(void *p) { free(p); }

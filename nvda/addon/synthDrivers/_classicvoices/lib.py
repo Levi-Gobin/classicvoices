@@ -96,7 +96,9 @@ def load():
     lib.vx_lang_choose.restype = c.c_int
     lib.vx_lang_choose.argtypes = [c.c_char_p, c.c_char_p, c.c_char_p, c.POINTER(c.c_char_p),
                                    c.POINTER(c.c_char_p), c.c_size_t]
-    if lib.cv_abi_version() != 10:
+    lib.cv_rules_listing.restype = c.c_void_p
+    lib.cv_rules_listing.argtypes = [c.c_char_p, c.c_char_p, c.c_char_p, c.c_char_p, c.c_int, c.c_char_p]
+    if lib.cv_abi_version() != 11:
         raise OSError("cvengine ABI mismatch")
     _lib = lib
     return lib
@@ -186,6 +188,101 @@ def rules_text(voices_root, downloads_root, voice_key, language, text, own=True,
         return ctypes.string_at(p).decode("utf-8", "replace")
     finally:
         lib.cv_free(p)
+
+
+class Rule:
+    """One pronunciation rule, for the rules editor: file is its file's name in the off lists
+    (rules_set_off), id its id there, replacement the text as meant (phonemes between ESC marks as Apple wrote
+    them), off whether the person turned it off (everywhere or for this voice)."""
+    __slots__ = ("file", "id", "caseless", "off", "pattern", "replacement")
+
+    def __init__(self, file, rule_id, caseless, off, pattern, replacement):
+        self.file, self.id, self.caseless, self.off = file, rule_id, caseless, off
+        self.pattern, self.replacement = pattern, replacement
+
+    def __repr__(self):
+        return "Rule(%r, %r, %r%s)" % (self.file, self.pattern, self.replacement, ", off" if self.off else "")
+
+
+def _unescape(s):
+    out, i = [], 0
+    while i < len(s):
+        ch = s[i]
+        if ch == "\\" and i + 1 < len(s):
+            out.append({"t": "\t", "n": "\n", "r": "\r"}.get(s[i + 1], s[i + 1]))
+            i += 2
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
+
+def rules(voices_root, downloads_root, voice_key, language, own=True, pack=None):
+    """Every pronunciation rule the voice uses, in order: its own release's (own) and a newer pack's (pack: its
+    folder, or None), as Rule objects. [] when it has none."""
+    lib = load()
+    p = lib.cv_rules_listing(voices_root.encode("utf-8"), downloads_root.encode("utf-8"), voice_key.encode("utf-8"),
+                             (language or "").encode("utf-8"), 1 if own else 0, pack.encode("utf-8") if pack else None)
+    if not p:
+        return []
+    try:
+        text = ctypes.string_at(p).decode("utf-8", "replace")
+    finally:
+        lib.cv_free(p)
+    out = []
+    for line in text.split("\n"):
+        f = line.split("\t")
+        if len(f) == 6:
+            out.append(Rule(_unescape(f[0]), f[1], f[2] == "1", f[3] == "1", _unescape(f[4]), _unescape(f[5])))
+    return out
+
+
+def _disabled_path(voices_root, file, voice_key=None):
+    # <data>/Dictionaries/Mine/<file>.disabled, or Mine/<voice key, / as _>/<file>.disabled for one voice
+    mine = os.path.join(os.path.dirname(os.path.normpath(voices_root)), "Dictionaries", "Mine")
+    if voice_key:
+        mine = os.path.join(mine, voice_key.replace("/", "_"))
+    return os.path.join(mine, *(file + ".disabled").split("/"))
+
+
+def rules_disabled(voices_root, file, voice_key=None):
+    """{id: pattern} of the rules of a file turned off everywhere (voice_key None) or for one voice."""
+    out = {}
+    try:
+        with open(_disabled_path(voices_root, file, voice_key), encoding="utf-8") as f:
+            for line in f:
+                line = line.rstrip("\r\n")
+                if not line.strip() or line.lstrip().startswith("#"):
+                    continue
+                rule_id, _, pattern = line.partition("\t")
+                out[rule_id.strip()] = pattern
+    except OSError:
+        pass
+    return out
+
+
+def rules_set_off(voices_root, rule, off, voice_key=None):
+    """Turns a Rule off (or on again), everywhere (voice_key None) or for one voice: its line in the list every
+    platform reads. Speech picks the change up on the next utterance."""
+    path = _disabled_path(voices_root, rule.file, voice_key)
+    ids = rules_disabled(voices_root, rule.file, voice_key)
+    if off:
+        ids[rule.id] = rule.pattern.replace("\n", " ").replace("\r", " ")
+    else:
+        ids.pop(rule.id, None)
+    if not ids:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+        return
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+        f.write("# Pronunciation rules turned off: id TAB pattern\n")
+        for k in sorted(ids):
+            f.write("%s\t%s\n" % (k, ids[k]))
+    os.replace(tmp, path)
 
 
 def speech_text(voices_root, downloads_root, voice_key, language, text, own=True, pack=None, dicts=None,
