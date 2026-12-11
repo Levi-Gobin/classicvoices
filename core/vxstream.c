@@ -203,7 +203,9 @@ int vxs_engine_pitch(int percent) {
 static void engine_build(const char *key, char *out, size_t cap) {
     const char *slash = strchr(key, '/');
     size_t bl = slash ? (size_t)(slash - key) : strlen(key);
-    if (strncmp(key, "mac109/", 7) == 0) {
+    if (strncmp(key, "mac101", 6) == 0 || strncmp(key, "ios10m/", 7) == 0) {
+        snprintf(out, cap, "ios10");  // Yosemite, El Capitan, Sierra and iOS 10's Mac-style voices
+    } else if (strncmp(key, "mac109/", 7) == 0) {
         size_t n = strlen(key);
         int compact = n >= 7 && strcmp(key + n - 7, "Compact") == 0;
         snprintf(out, cap, "%s", compact ? "ios7" : "ios10");
@@ -245,6 +247,16 @@ const char *vxs_siri_folder(const char *release, const char *folder) {
     return "siri7";
 }
 
+#include "mac_sources.h"
+
+// The release whose download holds a later release's voice ("mac1011/Samantha" -> "mac1011", or "mac109" when
+// El Capitan kept Mavericks' recording; iOS 10's Mac-style "ios10m/Ava" likewise); the key's own when it's new.
+const char *vxs_mac_source(const char *key) {
+    for (size_t i = 0; i < sizeof kMacSources / sizeof kMacSources[0]; i++)
+        if (!strcmp(kMacSources[i].key, key)) return kMacSources[i].source;
+    return NULL;
+}
+
 static Vx *open_engine(const char *root, const char *asset_root, const char *key, char *err, size_t errlen) {
     char build[16], lang[80];
     const char *slash = strchr(key, '/');
@@ -277,6 +289,21 @@ static Vx *open_engine(const char *root, const char *asset_root, const char *key
         snprintf(g_open_ldir, sizeof g_open_ldir, "%s", ldir);
         Vx *vx = vx_open(voiced, ldir, cdir, err, errlen);
         if (vx) install_native(vx, eng);
+        return vx;
+    }
+    if (strncmp(build, "mac101", 6) == 0 || strcmp(build, "ios10m") == 0) {
+        // Yosemite, El Capitan, Sierra, iOS 10: on iOS 10's engine, with the Mavericks common data; the
+        // recording from the release that brought it
+        const char *src = vxs_mac_source(key);
+        if (!src) src = build;
+        snprintf(voiced, sizeof voiced, "%s/ios10/voiced", root);
+        snprintf(ldir, sizeof ldir, "%s/%s/%s/broker.hdr", root, src, lang);
+        if (access(ldir, R_OK) == 0) snprintf(ldir, sizeof ldir, "%s/%s/%s", root, src, lang);
+        else snprintf(ldir, sizeof ldir, "%s/%s/%s", asset_root, src, lang);
+        snprintf(cdir, sizeof cdir, "%s/mac109/common", root);
+        snprintf(g_open_ldir, sizeof g_open_ldir, "%s", ldir);
+        Vx *vx = vx_open(voiced, ldir, cdir, err, errlen);
+        if (vx) install_native(vx, "ios10");
         return vx;
     }
     if (strncmp(build, "mac", 3) == 0) {

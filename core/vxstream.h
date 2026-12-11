@@ -19,6 +19,11 @@ VxStream *vxs_create(const char *root);
 // a voice whose recordings that release didn't change is the earlier release's download. The Downloads folder
 // release ("siri7", "siri8" or "siri10") holding `folder` for `release`.
 const char *vxs_siri_folder(const char *release, const char *folder);
+
+// Mac OS X 10.10-10.12 ("mac1010", "mac1011", "mac1012") and iOS 10's Mac-style voices ("ios10m"): a voice
+// whose recording an earlier release brought is that release's download. The release ("mac109", ...) whose
+// download holds key's recording, or NULL when it's the key's own (core/mac_sources.h, tools/mac_eras.py).
+const char *vxs_mac_source(const char *key);
 void vxs_destroy(VxStream *s);
 
 // Where downloaded enhanced voices live: <path>/<build>/<lang>/broker.hdr.asset,

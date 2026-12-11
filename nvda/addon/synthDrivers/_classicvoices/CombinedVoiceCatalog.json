@@ -1,0 +1,85 @@
+{
+ "voices": [
+  {
+   "name": "Laila",
+   "locale": "ar-SA",
+   "gender": "female",
+   "url": "http://appldnld.apple.com/ios9/031-49579-20160531-2C4F7F90-1D47-11E6-A15C-B3225529DBDF/com_apple_MobileAsset_VoiceServices_CombinedVocalizerVoices/b9e547ed9805a31ba4b76678d119e1b03cd368e1.zip",
+   "size": 93883984,
+   "unarchivedSize": 108593152,
+   "sha1": "6cb0872d7754d6eb3b7f52ac7778b39a8bd9982d"
+  },
+  {
+   "name": "Marisol",
+   "locale": "es-ES",
+   "gender": "female",
+   "url": "http://appldnld.apple.com/ios9/031-49579-20160531-2C4F7F90-1D47-11E6-A15C-B3225529DBDF/com_apple_MobileAsset_VoiceServices_CombinedVocalizerVoices/7189f7eef194f0f1dcaf375211efe35fde00b149.zip",
+   "size": 217402972,
+   "unarchivedSize": 250339328,
+   "sha1": "75907b8be88a0404f2a8100e35c553c78ac8dbc1"
+  },
+  {
+   "name": "Onni",
+   "locale": "fi-FI",
+   "gender": "male",
+   "url": "http://appldnld.apple.com/ios9/031-49579-20160531-2C4F7F90-1D47-11E6-A15C-B3225529DBDF/com_apple_MobileAsset_VoiceServices_CombinedVocalizerVoices/f73148f9d5e08b4a016be55d194f8e4cc562e836.zip",
+   "size": 81474145,
+   "unarchivedSize": 93855744,
+   "sha1": "946e48d23002da0d6732f4988b82cec0f97f21de"
+  },
+  {
+   "name": "Audrey",
+   "locale": "fr-FR",
+   "gender": "female",
+   "url": "http://appldnld.apple.com/ios9/031-49579-20160531-2C4F7F90-1D47-11E6-A15C-B3225529DBDF/com_apple_MobileAsset_VoiceServices_CombinedVocalizerVoices/26dec2e6257ee9243947e5f2060d5ae2c618c95f.zip",
+   "size": 397496973,
+   "unarchivedSize": 451735552,
+   "sha1": "fe9d5176b6be96a9d50ee848f858fd8b207f0cd3"
+  },
+  {
+   "name": "Neel",
+   "locale": "hi-IN",
+   "gender": "female",
+   "url": "http://appldnld.apple.com/ios9/031-49579-20160531-2C4F7F90-1D47-11E6-A15C-B3225529DBDF/com_apple_MobileAsset_VoiceServices_CombinedVocalizerVoices/44ff4c4de066d0227b719a06b2fb00b4120b7e0a.zip",
+   "size": 840055871,
+   "unarchivedSize": 976699392,
+   "sha1": "52d9a7344e54c2ec088ce7277c2eda2c2346cef1"
+  },
+  {
+   "name": "Sora",
+   "locale": "ko-KR",
+   "gender": "female",
+   "url": "http://appldnld.apple.com/ios9/031-49579-20160531-2C4F7F90-1D47-11E6-A15C-B3225529DBDF/com_apple_MobileAsset_VoiceServices_CombinedVocalizerVoices/6b1ed069b4345637ca233bdd02cd0bf58706e0b5.zip",
+   "size": 102840815,
+   "unarchivedSize": 122056704,
+   "sha1": "3ca86383e2820a0f9ce5cc8eff953c674ce3447e"
+  },
+  {
+   "name": "Krzysztof",
+   "locale": "pl-PL",
+   "gender": "male",
+   "url": "http://appldnld.apple.com/ios9/031-49579-20160531-2C4F7F90-1D47-11E6-A15C-B3225529DBDF/com_apple_MobileAsset_VoiceServices_CombinedVocalizerVoices/88b54457d8b69356452718e0ba22a9f8ad27e0bc.zip",
+   "size": 100511214,
+   "unarchivedSize": 114372608,
+   "sha1": "1a8b28ce2745017d3559d416a26325f04de394c6"
+  },
+  {
+   "name": "Joaquim",
+   "locale": "pt-PT",
+   "gender": "male",
+   "url": "http://appldnld.apple.com/ios9/031-49579-20160531-2C4F7F90-1D47-11E6-A15C-B3225529DBDF/com_apple_MobileAsset_VoiceServices_CombinedVocalizerVoices/dc6c72727f4e1d2a8be2cab7684b70dadcd159a8.zip",
+   "size": 140133098,
+   "unarchivedSize": 162525184,
+   "sha1": "601f51d1697ad27862301e019c86514f043d6811"
+  },
+  {
+   "name": "Narisa",
+   "locale": "th-TH",
+   "gender": "female",
+   "url": "http://appldnld.apple.com/ios9/031-49579-20160531-2C4F7F90-1D47-11E6-A15C-B3225529DBDF/com_apple_MobileAsset_VoiceServices_CombinedVocalizerVoices/53563565c3b63b090c8aff34fd9c5834be61f6c5.zip",
+   "size": 318268680,
+   "unarchivedSize": 382169088,
+   "sha1": "1334be2c976031ce5643fc4d7db2919dcbe3087c"
+  }
+ ]
+}

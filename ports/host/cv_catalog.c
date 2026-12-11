@@ -3,6 +3,7 @@
 #include "cv_catalog.h"
 #include "vxlang.h"
 #include "vxstream.h"
+#include "mac_sources.h"
 
 #include <ctype.h>
 #include <dirent.h>
@@ -310,6 +311,68 @@ size_t cv_scan_voices(const char *voices_root, const char *downloads_root, CvVoi
         }
         free_dirs(dirs, nd);
     }
+    // Mac OS X Yosemite, El Capitan and Sierra, and iOS 10's Mac-style voices: iOS 10's engine. A release's own
+    // downloads, and its voices whose recordings an earlier release brought (that release's download)
+    static const struct { const char *era, *label; } kLater[] = {
+        {"mac1010", "Mac OS X Yosemite"}, {"mac1011", "Mac OS X El Capitan"}, {"mac1012", "Mac OS X Sierra"}, {"ios10m", "iOS 10"}};
+    for (size_t m = 0; m < sizeof kLater / sizeof kLater[0] && downloads_root && has_engine(voices_root, "ios10"); m++) {
+        char *seen = NULL;
+        size_t seen_len = 0;
+        for (int pass = 0; pass < 2; pass++) {
+            char **dirs = NULL;
+            size_t nd = 0;
+            if (pass == 0) {  // its own downloads
+                snprintf(p, sizeof p, "%s/%s", downloads_root, kLater[m].era);
+                nd = list_dirs(p, &dirs);
+            }
+            size_t total = pass == 0 ? nd : sizeof kMacSources / sizeof kMacSources[0];
+            for (size_t i = 0; i < total; i++) {
+                char folder[96], src[16], dir[1200];
+                if (pass == 0) {
+                    snprintf(folder, sizeof folder, "%s", dirs[i]);
+                    snprintf(src, sizeof src, "%s", kLater[m].era);
+                } else {
+                    size_t el = strlen(kLater[m].era);
+                    if (strncmp(kMacSources[i].key, kLater[m].era, el) || kMacSources[i].key[el] != '/') continue;
+                    snprintf(folder, sizeof folder, "%s", kMacSources[i].key + el + 1);
+                    snprintf(src, sizeof src, "%s", kMacSources[i].source);
+                }
+                // where the recording is: bundled, or downloaded
+                snprintf(dir, sizeof dir, "%s/%s/%s", voices_root, src, folder);
+                char hdr[1300];
+                snprintf(hdr, sizeof hdr, "%s/broker.hdr", dir);
+                if (!is_file(hdr)) {
+                    snprintf(dir, sizeof dir, "%s/%s/%s", downloads_root, src, folder);
+                    snprintf(hdr, sizeof hdr, "%s/broker.hdr", dir);
+                    if (!is_file(hdr)) continue;
+                }
+                if (seen && strstr(seen, folder)) {  // (listed already: its own download)
+                    char probe[100];
+                    snprintf(probe, sizeof probe, "|%s|", folder);
+                    if (strstr(seen, probe)) continue;
+                }
+                seen = realloc(seen, seen_len + strlen(folder) + 3);
+                seen_len += (size_t)sprintf(seen + seen_len, "|%s|", folder);
+                size_t len = strlen(folder);
+                int compact = len > 7 && strcmp(folder + len - 7, "Compact") == 0;
+                char name[64], lc[16], loc[32];
+                if (!broker_info(hdr, name, sizeof name, lc, sizeof lc))
+                    snprintf(name, sizeof name, "%.*s", (int)(compact ? len - 7 : len), folder);
+                snprintf(hdr, sizeof hdr, "%s/locale", dir);
+                read_small(hdr, loc, sizeof loc);
+                if (!loc[0]) snprintf(loc, sizeof loc, "%s", langcode_locale(lc));
+                CvVoice *v = push(&l);
+                snprintf(v->key, sizeof v->key, "%s/%s", kLater[m].era, folder);
+                snprintf(v->name, sizeof v->name, "%s (%s, %s)", name, kLater[m].label, compact ? "compact" : "premium");
+                snprintf(v->voice, sizeof v->voice, "%s", name);
+                snprintf(v->language, sizeof v->language, "%s", loc);
+                v->quality = compact ? 1 : 2;
+                v->female = female_name(name);
+            }
+            if (dirs) free_dirs(dirs, nd);
+        }
+        free(seen);
+    }
     // iOS 8's and 10's Siri voices, on their own engines: every Siri download whose recordings that release had
     // (vxs_siri_folder: the unchanged ones are iOS 7's downloads)
     for (int rel = 0; rel < 2 && downloads_root; rel++) {
@@ -406,7 +469,7 @@ const CvVoice *cv_find_voice(const CvVoice *v, size_t n, const char *name_or_key
 static const CvVoice *g_order_v;
 
 static int release_rank(const char *key) {
-    static const char *order[] = {"ios3", "ios4", "ios5", "ios6", "ios70", "ios7", "ios8", "ios9", "ios10", "siri7", "siri8", "siri10", "mac107", "mac108", "mac109"};
+    static const char *order[] = {"ios3", "ios4", "ios5", "ios6", "ios70", "ios7", "ios8", "ios9", "ios10", "siri7", "siri8", "siri10", "ios10m", "mac107", "mac108", "mac109", "mac1010", "mac1011", "mac1012"};
     size_t bl = strcspn(key, "/");
     if (bl && key[bl - 1] == 'e' && !strncmp(key, "ios", 3)) bl--;  // "ios6e": the iOS 6 release
     for (size_t i = 0; i < sizeof order / sizeof order[0]; i++)
@@ -416,7 +479,7 @@ static int release_rank(const char *key) {
 
 static int kind_rank(const CvVoice *v) {
     if (v->quality < 2) return 0;               // compact
-    return strncmp(v->key, "mac", 3) ? 1 : 2;   // enhanced, premium
+    return strncmp(v->key, "mac", 3) && strncmp(v->key, "ios10m/", 7) ? 1 : 2;   // enhanced, premium
 }
 
 static int list_cmp(const void *a, const void *b) {
@@ -448,6 +511,7 @@ const char *cv_voice_build(const CvVoice *v) {
     if (!strncmp(k, "mac10", 5)) return "ios6";
     if (!strncmp(k, "siri7/", 6)) return "ios7";  // 7.1.2's engine (7.0.6's runs the iOS 7.0 voices)
     if (!strncmp(k, "siri8/", 6)) return "ios8";
+    if (!strncmp(k, "mac101", 6) || !strncmp(k, "ios10m/", 7)) return "ios10";
     if (!strncmp(k, "siri10/", 7)) return "ios10";
     for (size_t i = 0; i < sizeof builds / sizeof builds[0]; i++) {
         size_t n = strlen(builds[i]);
