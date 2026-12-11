@@ -12,7 +12,7 @@ tool=""
 if command -v xcrun >/dev/null 2>&1 && xcrun --find llvm-profdata >/dev/null 2>&1; then tool="xcrun llvm-profdata"
 elif command -v llvm-profdata >/dev/null 2>&1; then tool="llvm-profdata"
 fi
-for b in ios3 ios4 ios5 ios6 ios7 ios70 ios10; do
+for b in ios3 ios4 ios5 ios6 ios7 ios70 ios8 ios9 ios10; do
     gz="$here/$b.profdata.gz"
     dst="$out/$b.profdata"
     # CV_NO_PGO (a build setting): empty profiles, to compare against (then built in a derived data of its own)
