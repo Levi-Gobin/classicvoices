@@ -480,6 +480,33 @@ static inline uint32_t sat_u32(double v) {
 static inline double round_even(double v) { return __builtin_rint(v); }
 
 // w = hw1:hw2 (same layout as the ARM encoding with cond = 1110)
+static inline uint64_t nl_get(const uint64_t *v, unsigned esize, unsigned i) {
+    unsigned per = 64 / esize, word = i / per, sh = (i % per) * esize;
+    uint64_t m = esize == 64 ? ~0ull : ((1ull << esize) - 1);
+    return (v[word] >> sh) & m;
+}
+static inline void nl_set(uint64_t *v, unsigned esize, unsigned i, uint64_t x) {
+    unsigned per = 64 / esize, word = i / per, sh = (i % per) * esize;
+    uint64_t m = esize == 64 ? ~0ull : ((1ull << esize) - 1);
+    v[word] = (v[word] & ~(m << sh)) | ((x & m) << sh);
+}
+static inline int64_t nl_sext(uint64_t x, unsigned esize) {
+    return esize == 64 ? (int64_t)x : (int64_t)(x << (64 - esize)) >> (64 - esize);
+}
+static inline void nl_read(const Core *c, unsigned reg, unsigned n, uint64_t *v) {
+    v[0] = c->d[reg & 31]; v[1] = n > 1 ? c->d[(reg + 1) & 31] : 0;
+}
+static inline void nl_write(Core *c, unsigned reg, unsigned n, const uint64_t *v) {
+    c->d[reg & 31] = v[0]; if (n > 1) c->d[(reg + 1) & 31] = v[1];
+}
+// a shift by a signed amount (VSHL register): left when positive, right (arithmetic or logical) when negative
+static inline uint64_t nl_shl(uint64_t x, int amt, unsigned esize, int uns) {
+    if (amt >= (int)esize) return 0;
+    if (amt >= 0) return x << amt;
+    if (-amt >= (int)esize) return uns ? 0 : (nl_sext(x, esize) < 0 ? ~0ull : 0);
+    return uns ? x >> -amt : (uint64_t)(nl_sext(x, esize) >> -amt);
+}
+
 static inline void exec_vfp(Core *c, uint32_t hw1, uint32_t hw2, uint32_t pc) {
 #pragma clang fp contract(off)  // VFP VMLA/VMLS round the product, then the sum
     uint32_t w = (hw1 << 16) | hw2;
@@ -550,10 +577,30 @@ static inline void exec_vfp(Core *c, uint32_t hw1, uint32_t hw2, uint32_t pc) {
             }
             return;
         }
-        if (dbl && (A & 4) == 0 && ((w >> 5) & 3) == 0) {  // VMOV Dd[x] <-> Rt (32-bit scalar)
-            unsigned x = (w >> 21) & 1, reg = ((w >> 7) & 1) << 4 | Vn;
-            if (L) c->r[rt] = (uint32_t)(c->d[reg] >> (32 * x));
-            else c->d[reg] = (c->d[reg] & ~((uint64_t)0xFFFFFFFFu << (32 * x))) | ((uint64_t)c->r[rt] << (32 * x));
+        unsigned reg = ((w >> 7) & 1) << 4 | Vn;
+        if (dbl && !L && (A & 4)) {  // VDUP (core register): B bit 22, Q bit 21, E bit 5 (iOS 9)
+            unsigned B = (w >> 22) & 1, Qd = (w >> 21) & 1, E = (w >> 5) & 1;
+            uint32_t v = c->r[rt];
+            uint64_t x = B ? (v & 0xFFu) * 0x0101010101010101ull : E ? (v & 0xFFFFu) * 0x0001000100010001ull
+                           : (uint64_t)v | (uint64_t)v << 32;
+            if (B && E) UNDEF();
+            c->d[reg] = x;
+            if (Qd) c->d[(reg + 1) & 31] = x;
+            return;
+        }
+        if (dbl) {  // VMOV Dd[x] <-> Rt: 32-bit, or (iOS 9) 16- and 8-bit scalars, U (bit 23) zero-extends
+            unsigned opc1 = (w >> 21) & 3, opc2 = (w >> 5) & 3, U = (w >> 23) & 1, es, idx;
+            if (opc1 & 2) { es = 8; idx = (opc1 & 1) << 2 | opc2; }
+            else if (opc2 & 1) { es = 16; idx = (opc1 & 1) << 1 | (opc2 >> 1); }
+            else if (!(opc2 & 2)) { es = 32; idx = opc1 & 1; }
+            else UNDEF();
+            if (L) {
+                uint64_t x = nl_get(&c->d[reg], es, idx);
+                c->r[rt] = es == 32 || U ? (uint32_t)x : (uint32_t)nl_sext(x, es);
+            } else {
+                if (U) UNDEF();
+                nl_set(&c->d[reg], es, idx, c->r[rt]);
+            }
             return;
         }
         UNDEF();
@@ -682,6 +729,8 @@ static inline uint64_t neon_f32x2(uint64_t a, uint64_t b, int kind) {
     return out;
 }
 
+static inline int exec_neon_int(Core *c, uint32_t w);
+
 static inline void exec_neon_dp(Core *c, uint32_t hw1, uint32_t hw2, uint32_t pc) {
     unsigned D = (hw1 >> 6) & 1, Q = (hw2 >> 6) & 1;
     unsigned vd = (D << 4) | (hw2 >> 12);
@@ -740,13 +789,203 @@ static inline void exec_neon_dp(Core *c, uint32_t hw1, uint32_t hw2, uint32_t pc
         for (unsigned r = 0; r <= Q; r++) c->d[(vd + r) & 31] = res[r];
         return;
     }
+    if (exec_neon_int(c, hw1 << 16 | hw2)) return;
     UNDEF();
+}
+
+// ---------------------------------------------------------------- NEON integer (iOS 9's compiler)
+// iOS 9.3.5's engine was built with NEON vectorization: integer arithmetic, widening and narrowing, shifts,
+// comparisons, bit selects, lane moves. w = hw1 << 16 | hw2 (Thumb's U is bit 28). Each element is computed as
+// the ARM ARM defines it (wrapping arithmetic, no saturation in these forms).
+
+static inline int exec_neon_int(Core *c, uint32_t w) {
+    unsigned U = (w >> 28) & 1, D = (w >> 22) & 1, N = (w >> 7) & 1, M = (w >> 5) & 1, Q = (w >> 6) & 1;
+    unsigned vd = D << 4 | ((w >> 12) & 15), vn = N << 4 | ((w >> 16) & 15), vm = M << 4 | (w & 15);
+    unsigned size = (w >> 20) & 3, regs = Q ? 2 : 1;
+    uint64_t a[2], b[2], d[2], r[2] = {0, 0};
+    if (!((w >> 23) & 1)) {  // three registers of the same length
+        unsigned A = (w >> 8) & 15, B = (w >> 4) & 1, es = 8u << size, n = regs * 64 / es;
+        nl_read(c, vn, regs, a); nl_read(c, vm, regs, b); nl_read(c, vd, regs, d);
+        if (A == 1 && B) {  // logical
+            unsigned op = U << 2 | size;
+            for (unsigned k = 0; k < regs; k++) {
+                uint64_t x = a[k], y = b[k], z = d[k];
+                r[k] = op == 0 ? x & y : op == 1 ? x & ~y : op == 2 ? x | y : op == 3 ? x | ~y : op == 4 ? x ^ y
+                     : op == 5 ? (z & x) | (~z & y) : op == 6 ? (y & x) | (~y & z) : (~y & x) | (y & z);  // VBSL / VBIT / VBIF
+            }
+            nl_write(c, vd, regs, r); return 1;
+        }
+        if (size == 3 && A != 8 && A != 4) return 0;
+        for (unsigned i = 0; i < n; i++) {
+            uint64_t x = nl_get(a, es, i), y = nl_get(b, es, i), z = nl_get(d, es, i), o;
+            if (A == 8 && !B) o = U ? x - y : x + y;                                   // VSUB / VADD
+            else if (A == 8 && B) o = U ? ((x == y) ? ~0ull : 0) : ((x & y) ? ~0ull : 0);  // VCEQ / VTST
+            else if (A == 9 && B && !U) o = x * y;                                     // VMUL
+            else if (A == 9 && !B) o = U ? z - x * y : z + x * y;                      // VMLS / VMLA
+            else if (A == 3) {                                                         // VCGT / VCGE
+                int gt = U ? x > y : nl_sext(x, es) > nl_sext(y, es), eq = x == y;
+                o = (B ? (gt || eq) : gt) ? ~0ull : 0;
+            } else if (A == 4 && !B) o = nl_shl(y, (int)(int8_t)x, es, U);              // VSHL (register): Vm by Vn
+            else return 0;
+            nl_set(r, es, i, o);
+        }
+        nl_write(c, vd, regs, r); return 1;
+    }
+    if (((w >> 20) & 3) != 3 && !((w >> 4) & 1)) {  // three registers of different lengths
+        if (Q) return 0;  // (two registers and a scalar: not used)
+        unsigned A = (w >> 8) & 15, es = 8u << size, n = 64 / es;
+        int wide_n = A == 1 || A == 3;  // VADDW / VSUBW: Vn is already wide
+        nl_read(c, vn, wide_n ? 2 : 1, a); nl_read(c, vm, 1, b); nl_read(c, vd, 2, d);
+        for (unsigned i = 0; i < n; i++) {
+            uint64_t x = wide_n ? nl_get(a, 2 * es, i) : (U ? nl_get(a, es, i) : (uint64_t)nl_sext(nl_get(a, es, i), es));
+            uint64_t y = U ? nl_get(b, es, i) : (uint64_t)nl_sext(nl_get(b, es, i), es), z = nl_get(d, 2 * es, i), o;
+            switch (A) {
+            case 0: case 1: o = x + y; break;      // VADDL / VADDW
+            case 2: case 3: o = x - y; break;      // VSUBL / VSUBW
+            case 8: o = z + x * y; break;          // VMLAL
+            case 10: o = z - x * y; break;         // VMLSL
+            case 12: o = x * y; break;             // VMULL
+            default: return 0;
+            }
+            nl_set(r, 2 * es, i, o);
+        }
+        nl_write(c, vd, 2, r); return 1;
+    }
+    if ((w >> 4) & 1) {  // two registers and a shift amount
+        unsigned L = (w >> 7) & 1, imm6 = (w >> 16) & 63, A = (w >> 8) & 15, es;
+        if (L) es = 64; else if (imm6 & 32) es = 32; else if (imm6 & 16) es = 16; else if (imm6 & 8) es = 8; else return 0;
+        unsigned n = regs * 64 / es;
+        int rshift = (int)(2 * es) - (int)(L ? 64 + imm6 : imm6), lshift = (int)(L ? imm6 : imm6 - es);
+        if (A == 0 || A == 1) {  // VSHR / VSRA
+            nl_read(c, vm, regs, b); nl_read(c, vd, regs, d);
+            for (unsigned i = 0; i < n; i++) {
+                uint64_t x = nl_get(b, es, i), o = nl_shl(x, -rshift, es, U);
+                nl_set(r, es, i, A == 1 ? nl_get(d, es, i) + o : o);
+            }
+            nl_write(c, vd, regs, r); return 1;
+        }
+        if (A == 5 && !U) {  // VSHL (immediate)
+            nl_read(c, vm, regs, b);
+            for (unsigned i = 0; i < n; i++) nl_set(r, es, i, nl_get(b, es, i) << lshift);
+            nl_write(c, vd, regs, r); return 1;
+        }
+        if (A == 8 && !U && !Q && !L) {  // VSHRN: Qm's 2*es-bit elements shifted right by 2*es - imm6, narrowed to es
+            nl_read(c, vm, 2, b);
+            for (unsigned i = 0; i < 64 / es; i++) nl_set(r, es, i, nl_get(b, 2 * es, i) >> rshift);
+            nl_write(c, vd, 1, r); return 1;
+        }
+        if (A == 10 && !Q && !L) {  // VSHLL / VMOVL: es-bit elements widened, shifted left
+            nl_read(c, vm, 1, b);
+            for (unsigned i = 0; i < 64 / es; i++) {
+                uint64_t x = U ? nl_get(b, es, i) : (uint64_t)nl_sext(nl_get(b, es, i), es);
+                nl_set(r, 2 * es, i, x << lshift);
+            }
+            nl_write(c, vd, 2, r); return 1;
+        }
+        return 0;
+    }
+    // bits 21:20 = 11
+    if (!U) {  // VEXT: bytes imm4.. of Vn:Vm
+        if ((w >> 4) & 1) return 0;
+        unsigned imm4 = (w >> 8) & 15, nb = regs * 8;
+        uint8_t in[32], out[16];
+        nl_read(c, vn, regs, a); nl_read(c, vm, regs, b);
+        memcpy(in, a, nb); memcpy(in + nb, b, nb);
+        if (imm4 >= nb) return 0;
+        memcpy(out, in + imm4, nb);
+        memcpy(r, out, nb);
+        nl_write(c, vd, regs, r); return 1;
+    }
+    if (((w >> 10) & 3) == 3) {  // VDUP (scalar)
+        if (((w >> 7) & 7) != 0 || ((w >> 4) & 1)) return 0;
+        unsigned imm4 = (w >> 16) & 15, es, idx;
+        if (imm4 & 1) { es = 8; idx = imm4 >> 1; } else if (imm4 & 2) { es = 16; idx = imm4 >> 2; } else if (imm4 & 4) { es = 32; idx = imm4 >> 3; } else return 0;
+        nl_read(c, vm, 1, b);
+        uint64_t x = nl_get(b, es, idx);
+        for (unsigned i = 0; i < regs * 64 / es; i++) nl_set(r, es, i, x);
+        nl_write(c, vd, regs, r); return 1;
+    }
+    if (((w >> 10) & 3) == 2) return 0;  // VTBL / VTBX: not used
+    // two registers, miscellaneous: size bits 19:18, A bits 17:16, B bits 10:6
+    unsigned msize = (w >> 18) & 3, A = (w >> 16) & 3, B = (w >> 6) & 31, es = 8u << msize, n = regs * 64 / es;
+    nl_read(c, vm, regs, b);
+    if (A == 0 && (B >> 3) == 0 && ((B >> 1) & 3) == 0) {  // VREV64
+        for (unsigned k = 0; k < regs; k++)
+            for (unsigned i = 0; i < 64 / es; i++) nl_set(&r[k], es, i, nl_get(&b[k], es, 64 / es - 1 - i));
+        nl_write(c, vd, regs, r); return 1;
+    }
+    if (A == 1) {  // comparisons with zero, VABS, VNEG (integer: bit 10 = 0)
+        if ((B >> 4) & 1) return 0;
+        unsigned op = (B >> 1) & 7;
+        for (unsigned i = 0; i < n; i++) {
+            int64_t x = nl_sext(nl_get(b, es, i), es);
+            uint64_t o;
+            switch (op) {
+            case 0: o = x > 0 ? ~0ull : 0; break;   // VCGT #0
+            case 1: o = x >= 0 ? ~0ull : 0; break;  // VCGE #0
+            case 2: o = x == 0 ? ~0ull : 0; break;  // VCEQ #0
+            case 3: o = x <= 0 ? ~0ull : 0; break;  // VCLE #0
+            case 4: o = x < 0 ? ~0ull : 0; break;   // VCLT #0
+            case 6: o = (uint64_t)(x < 0 ? -x : x); break;  // VABS
+            case 7: o = (uint64_t)-x; break;        // VNEG
+            default: return 0;
+            }
+            nl_set(r, es, i, o);
+        }
+        nl_write(c, vd, regs, r); return 1;
+    }
+    if (A == 2 && (B >> 1) == 2) {  // VUZP
+        uint64_t dd[2]; nl_read(c, vd, regs, dd);
+        uint64_t lo[2] = {0, 0}, hi[2] = {0, 0};
+        unsigned m = regs * 64 / es;  // elements per register
+        for (unsigned i = 0; i < 2 * m; i++) {
+            uint64_t x = i < m ? nl_get(dd, es, i) : nl_get(b, es, i - m);
+            if (i & 1) nl_set(hi, es, i / 2, x); else nl_set(lo, es, i / 2, x);
+        }
+        nl_write(c, vd, regs, lo); nl_write(c, vm, regs, hi); return 1;
+    }
+    if (A == 2 && B == 8) {  // VMOVN: Qm's elements narrowed to half
+        nl_read(c, vm, 2, b);
+        for (unsigned i = 0; i < 64 / es; i++) nl_set(r, es, i, nl_get(b, 2 * es, i));
+        nl_write(c, vd, 1, r); return 1;
+    }
+    return 0;
 }
 
 static inline void exec_neon_ldst(Core *c, uint32_t hw1, uint32_t hw2, uint32_t pc) {
     unsigned D = (hw1 >> 6) & 1, L = (hw1 >> 5) & 1, rn = hw1 & 15, rm = hw2 & 15;
     unsigned vd = (D << 4) | (hw2 >> 12), type = (hw2 >> 8) & 15;
-    if (hw1 & 0x80) UNDEF();  // single-element forms not used
+    if (hw1 & 0x80) {  // VLD1/VST1, one lane (iOS 9), or VLD1 to all lanes
+        unsigned sz = (hw2 >> 10) & 3, es, nregs = 1, idx = 0;
+        if (sz == 3) {  // to all lanes: size bits 7:6, T (two registers) bit 5
+            if (!L) UNDEF();
+            es = 8u << ((hw2 >> 6) & 3);
+            nregs = ((hw2 >> 5) & 1) + 1;
+        } else {
+            es = 8u << sz;
+            idx = (hw2 >> 4) & 15;
+            idx >>= sz + 1;  // index_align: the index is above the alignment bits
+            if (((hw2 >> 8) & 3) != 0) UNDEF();  // VLD2-4 one lane: not used
+        }
+        uint32_t a = c->r[rn];
+        uint64_t x = 0;
+        if (L || sz == 3) x = es == 8 ? g8(c, a) : es == 16 ? g16(c, a) : es == 32 ? g32(c, a) : (uint64_t)g32(c, a) | (uint64_t)g32(c, a + 4) << 32;
+        if (sz == 3) {
+            for (unsigned k = 0; k < nregs; k++) {
+                uint64_t v = 0;
+                for (unsigned i = 0; i < 64 / es; i++) nl_set(&v, es, i, x);
+                c->d[(vd + k) & 31] = v;
+            }
+        } else if (L) {
+            nl_set(&c->d[vd & 31], es, idx, x);
+        } else {
+            uint64_t v = nl_get(&c->d[vd & 31], es, idx);
+            if (es == 8) s8(c, a, (uint8_t)v); else if (es == 16) s16(c, a, (uint16_t)v); else s32(c, a, (uint32_t)v);
+        }
+        if (rm == 13) c->r[rn] += es / 8;
+        else if (rm != 15) c->r[rn] += c->r[rm];
+        return;
+    }
     unsigned n;
     switch (type) {
     case 7: n = 1; break;

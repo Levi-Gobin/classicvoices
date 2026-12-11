@@ -50,6 +50,9 @@ typedef struct {
 
 static const Build kBuilds[] = {
     {"iOS 10.3.4 (14G61)", 0x263AA4, 0x264958, 0x264968, 0x264978, 0, 0, 0, 0, 0, 0, 22, 0},
+    // stripped: the API by the log strings Vocalizer's own functions use (and Initialize by its code, beside Open)
+    {"iOS 9.3.5 (13G36)", 0x2B7958, 0x2B90E8, 0x2B90F8, 0x2B9108,
+     0x185D48, 0x1862F0, 0x187B58, 0x187100, 0x18747C, 0x188B94, 22, 0},
     {"iOS 7.1.2 (11D257)", 0x27F968, 0x281018, 0x281028, 0x281038, 0, 0, 0, 0, 0, 0, 22, 0},
     {"iOS 7.0.6 (11B651)", 0x259978, 0x25B008, 0x25B018, 0x25B028, 0, 0, 0, 0, 0, 0, 22, 0},
     {"iOS 6.1.6 (10B500)", 0x206A54, 0x208B08, 0x208B18, 0x208B28, 0, 0, 0, 0, 0, 0, 22, 0},
