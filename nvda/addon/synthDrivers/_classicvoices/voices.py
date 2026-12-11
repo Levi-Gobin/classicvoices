@@ -26,6 +26,20 @@ IOS7 = ("ios7", "ios70")
 # Engine firmware needed per Mac era (and for Mavericks, compact vs premium);
 # a tuple is a choice of firmware.
 MAC_ENGINES = {"mac107": ("ios6",), "mac108": ("ios6",), "mac109": (IOS7, "ios10")}
+# Yosemite, El Capitan, Sierra and iOS 10's Mac-style voices ("ios10m"): iOS 10's engine with the Mavericks
+# common data; a voice whose recording an earlier release brought is that release's download
+# (MacVoiceSources.json, tools/mac_eras.py; core/vxstream.c vxs_mac_source).
+LATER_ERAS = (("mac1010", "Mac OS X Yosemite"), ("mac1011", "Mac OS X El Capitan"), ("mac1012", "Mac OS X Sierra"),
+              ("ios10m", "iOS 10"))
+
+
+def mac_sources():
+    path = os.path.join(os.path.dirname(__file__), "MacVoiceSources.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
 # iOS 7's Siri voices (SiriVoiceCatalog.json): Downloads/siri7/<Name>[Compact],
 # spoken by 7.1.2's engine (core/vxstream.c open_engine; 7.0.6's runs those
 # whose catalog entry doesn't say "needs": "ios7", where only it was imported).
@@ -190,6 +204,27 @@ def scan(voices_root, downloads_root, include_hidden=False):
             kind = "compact" if compact else "premium"
             out.append(Voice("%s/%s" % (era, folder),
                              "%s (Mac OS X %s, %s)" % (name, label, kind), lang))
+    if has_engine(voices_root, "ios10") and os.path.isdir(os.path.join(voices_root, "mac109", "common")):
+        sources = mac_sources()
+        for era, label in LATER_ERAS:
+            own = os.path.join(downloads_root, era)
+            folders = [(f, era) for f in sorted(os.listdir(own))] if os.path.isdir(own) else []
+            folders += [(k.split("/", 1)[1], s) for k, s in sorted(sources.items()) if k.startswith(era + "/")]
+            listed = set()
+            for folder, src in folders:
+                if folder in listed or folder.startswith("."):
+                    continue
+                vdir = next((d for d in (os.path.join(voices_root, src, folder), os.path.join(downloads_root, src, folder))
+                             if os.path.isfile(os.path.join(d, "broker.hdr"))), None)
+                if not vdir:
+                    continue
+                listed.add(folder)
+                compact = folder.endswith("Compact")
+                base = folder[:-7] if compact else folder
+                name = broker_voice_name(os.path.join(vdir, "broker.hdr")) or base
+                lang = locales.get((src, base.lower()), "") or _locale_file(vdir)
+                out.append(Voice("%s/%s" % (era, folder), "%s (%s, %s)" % (name, label, "compact" if compact else "premium"),
+                                 lang))
     if has_engine(voices_root, IOS7):
         ios712 = has_engine(voices_root, SIRI_ENGINE)
         needs = {siri_folder(e) for e in siri_catalog() if e.get("needs")}

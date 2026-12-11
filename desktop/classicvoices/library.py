@@ -46,6 +46,10 @@ VERSIONS = [
     Version("mac107", "Lion", "mac", ["ios5", "ios6"], "10.7"),
     Version("mac108", "Mountain Lion", "mac", ["ios6", IOS7], "10.8"),
     Version("mac109", "Mavericks", "mac", [IOS7, "ios10"], "10.9"),
+    # on iOS 10's engine with Mavericks' common data; voices whose recordings came earlier are those downloads
+    Version("mac1010", "Yosemite", "mac", [IOS7, "ios10"], "10.10"),
+    Version("mac1011", "El Capitan", "mac", [IOS7, "ios10"], "10.11"),
+    Version("mac1012", "Sierra", "mac", [IOS7, "ios10"], "10.12"),
 ]
 VERSION = {v.id: v for v in VERSIONS}
 
@@ -226,10 +230,10 @@ class Library:
                 items.append(Item(key, VERSION[build], name, "compact" if rest.endswith("Compact") else "enhanced",
                                   v.language, "installed", folder_size(os.path.join(dr, where, rest)),
                                   kind_of=(build, rest)))
-            else:  # mac10x/<Voice>[Compact]
+            else:  # mac10x/<Voice>[Compact], and iOS 10's Mac-style voices (ios10m, listed with iOS 10)
                 compact = rest.endswith("Compact")
-                items.append(Item(key, VERSION[build], name, "compact" if compact else "premium", v.language,
-                                  "installed", folder_size(os.path.join(dr, build, rest)),
+                items.append(Item(key, VERSION["ios10" if build == "ios10m" else build], name, "compact" if compact else "premium", v.language,
+                                  "installed", folder_size(os.path.join(dr, cv_voices.mac_sources().get(key, build), rest)),
                                   kind_of=(build, rest[:-7] if compact else rest)))
         # voices whose firmware isn't here are listed too, saying what they need;
         # languages left out (Get the voices, Languages) aren't
@@ -253,6 +257,13 @@ class Library:
             items.append(Item("%s/%s" % (era, e["name"]), VERSION[era], e["name"], "premium and compact",
                               e.get("locale", ""), "needs" if needs else "available", e["size"],
                               entry=("mac", e), needs=needs))
+        for e in cv_download.combined_catalog():  # iOS 10's own Mac-style voices
+            key = "ios10m/%s" % e["name"]
+            if key in have or not cv_firmware.language_wanted(e.get("locale", ""), wanted):
+                continue
+            needs = self.firmware_missing(VERSION["mac1011"]) if not self.firmware_ready(VERSION["mac1011"]) else []
+            items.append(Item(key, VERSION["ios10"], e["name"], "premium", e.get("locale", ""),
+                              "needs" if needs else "available", e["size"], entry=("combined", e), needs=needs))
         # the compacts each Mac OS X release installed with the system: one download per release
         for era, _label in cv_voices.MAC_ERAS:
             left = cv_compacts.missing(era, dr, lambda loc: cv_firmware.language_wanted(loc, wanted))
@@ -317,7 +328,8 @@ class Library:
         if version.id in ("ios7", "ios10") and not cv_voices.has_voices(system.voices_root(), version.id):
             return False
         if version.platform == "mac":
-            return os.path.isdir(os.path.join(system.voices_root(), version.id, "common"))
+            common = "mac109" if version.id.startswith("mac101") else version.id
+            return os.path.isdir(os.path.join(system.voices_root(), common, "common"))
         return True
 
     def compacts_ready(self, era):

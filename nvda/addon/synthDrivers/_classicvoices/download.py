@@ -47,7 +47,14 @@ def mac_catalog():
 
 # The firmware a Mac era's voices need before they can be downloaded: the
 # engine, and the firmware their common files come from (firmware.MAC_COMMON).
-MAC_FIRMWARE = {"mac107": ("ios5", "ios6"), "mac108": ("ios6", cv_voices.IOS7), "mac109": (cv_voices.IOS7,)}
+MAC_FIRMWARE = {"mac107": ("ios5", "ios6"), "mac108": ("ios6", cv_voices.IOS7), "mac109": (cv_voices.IOS7,),
+                # Yosemite to Sierra: iOS 10's engine, Mavericks' common data
+                "mac1010": ("ios10", cv_voices.IOS7), "mac1011": ("ios10", cv_voices.IOS7), "mac1012": ("ios10", cv_voices.IOS7)}
+
+
+def combined_catalog():
+    """iOS 10's own Mac-style voices (CombinedVoiceCatalog.json, tools/mac_eras.py)."""
+    return _catalog("CombinedVoiceCatalog.json")["voices"]
 
 
 def suggested(f):
@@ -85,11 +92,19 @@ def _listing(voices_root, downloads_root):
         if os.path.isfile(os.path.join(downloads_root, era, v["name"], "broker.hdr")):
             continue
         needs = [suggested(f) for f in MAC_FIRMWARE[era] if not cv_voices.has_engine(voices_root, f)]
-        if not needs and not os.path.isdir(os.path.join(voices_root, era, "common")):
+        common = "mac109" if era.startswith("mac101") else era
+        if not needs and not os.path.isdir(os.path.join(voices_root, common, "common")):
             continue  # an import assembles the common files
-        era_label = dict(cv_voices.MAC_ERAS)[era]
+        era_label = dict(cv_voices.MAC_ERAS + tuple((e, l.replace("Mac OS X ", "")) for e, l in cv_voices.LATER_ERAS))[era]
         label = "%s (%s, Mac OS X %s)" % (v["name"], v["locale"], era_label)
         out.append(("mac", v, label, v["size"], needs))
+    for v in combined_catalog():
+        if not firmware.language_wanted(v.get("locale", ""), wanted):
+            continue
+        if os.path.isfile(os.path.join(downloads_root, "ios10m", v["name"], "broker.hdr")):
+            continue
+        needs = [suggested(f) for f in MAC_FIRMWARE["mac1011"] if not cv_voices.has_engine(voices_root, f)]
+        out.append(("combined", v, "%s (%s, iOS 10)" % (v["name"], v["locale"]), v["size"], needs))
     from . import maccompacts
     for era, era_label in cv_voices.MAC_ERAS:
         # the compacts the release installed with the system, all in one download
@@ -184,6 +199,15 @@ def download_enhanced(entry, downloads_root, progress):
     _download_asset(entry, dest, "broker.hdr.asset", "enhanced " + entry["language"], downloads_root, progress)
 
 
+def download_combined(entry, downloads_root, progress):
+    """One of iOS 10's own Mac-style voices -> Downloads/ios10m/<Name>/ (its compact and premium files in one
+    folder, as iOS 10 kept them), with its language beside it."""
+    dest = os.path.join(downloads_root, "ios10m", entry["name"])
+    _download_asset(entry, dest, "broker.hdr", "%s (iOS 10)" % entry["name"], downloads_root, progress)
+    with open(os.path.join(dest, "locale"), "w", encoding="utf-8") as f:
+        f.write(entry["locale"] + "\n")
+
+
 def download_siri(entry, downloads_root, progress):
     """A Siri voice -> Downloads/<release: siri7, siri8, siri10>/<Name>[Compact]/, with its language beside it."""
     dest = os.path.join(downloads_root, entry.get("release", cv_voices.SIRI), cv_voices.siri_folder(entry))
@@ -209,6 +233,8 @@ def download(kind, entry, downloads_root, progress):
         download_siri(entry, downloads_root, progress)
     elif kind == "compacts":
         download_compacts(entry["era"], downloads_root, progress)
+    elif kind == "combined":
+        download_combined(entry, downloads_root, progress)
     else:
         download_mac_voice(entry, downloads_root, progress)
 
