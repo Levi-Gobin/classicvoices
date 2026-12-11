@@ -209,6 +209,10 @@ static void engine_build(const char *key, char *out, size_t cap) {
         snprintf(out, cap, "%s", compact ? "ios7" : "ios10");
     } else if (strncmp(key, "mac", 3) == 0) {
         snprintf(out, cap, "ios6");
+    } else if (strncmp(key, "siri8/", 6) == 0) {
+        snprintf(out, cap, "ios8");   // iOS 8's Siri voices: its own engine
+    } else if (strncmp(key, "siri10/", 7) == 0) {
+        snprintf(out, cap, "ios10");
     } else if (strncmp(key, "siri7/", 6) == 0) {
         snprintf(out, cap, "ios7");  // iOS 7's Siri voices: Vocalizer 5.2.3, 7.1.2's engine (open_engine)
     } else {
@@ -230,6 +234,17 @@ static void engine_build(const char *key, char *out, size_t cap) {
 // The voice folder open_engine last opened (its phoneme table: spelled_lhp)
 static _Thread_local char g_open_ldir[1200];
 
+// Recordings iOS 8 and 10 changed (Apple's CustomVoice compatibility 3 and 5 against 1/2, by the zips' CRCs):
+// every other Siri voice of those releases is iOS 7's download (Gordon in iOS 10 is iOS 8's).
+const char *vxs_siri_folder(const char *release, const char *folder) {
+    static const char *const new8[] = {"Gordon", "GordonCompact", "MartinCompact", "Nicky", "NickyCompact", NULL};
+    static const char *const new10[] = {"MartinCompact", "Nicky", "NickyCompact", NULL};
+    int r10 = !strcmp(release, "siri10"), r8 = !strcmp(release, "siri8");
+    for (int i = 0; r10 && new10[i]; i++) if (!strcmp(folder, new10[i])) return "siri10";
+    for (int i = 0; (r8 || r10) && new8[i]; i++) if (!strcmp(folder, new8[i])) return "siri8";
+    return "siri7";
+}
+
 static Vx *open_engine(const char *root, const char *asset_root, const char *key, char *err, size_t errlen) {
     char build[16], lang[80];
     const char *slash = strchr(key, '/');
@@ -240,6 +255,16 @@ static Vx *open_engine(const char *root, const char *asset_root, const char *key
     snprintf(build, sizeof build, "%.*s", (int)(slash - key), key);
     snprintf(lang, sizeof lang, "%s", slash + 1);
     char voiced[1100], ldir[1200], cdir[1100];
+    if (strcmp(build, "siri8") == 0 || strcmp(build, "siri10") == 0) {
+        const char *eng = build[4] == '8' ? "ios8" : "ios10";
+        snprintf(voiced, sizeof voiced, "%s/%s/voiced", root, eng);
+        snprintf(ldir, sizeof ldir, "%s/%s/%s", asset_root, vxs_siri_folder(build, lang), lang);
+        snprintf(cdir, sizeof cdir, "%s/%s/TTSResources/common", root, eng);
+        snprintf(g_open_ldir, sizeof g_open_ldir, "%s", ldir);
+        Vx *vx = vx_open(voiced, ldir, cdir, err, errlen);
+        if (vx) install_native(vx, eng);
+        return vx;
+    }
     if (strcmp(build, "siri7") == 0) {
         const char *eng = "ios7";
         snprintf(voiced, sizeof voiced, "%s/ios7/voiced", root);
@@ -1608,7 +1633,7 @@ static void compact_of(const char *key, char *out, size_t cap) {
     const char *slash = strchr(key, '/');
     if (!slash) return;
     size_t bl = (size_t)(slash - key), n = strlen(key);
-    if (!strncmp(key, "mac", 3) || !strncmp(key, "siri7/", 6)) {
+    if (!strncmp(key, "mac", 3) || !strncmp(key, "siri", 4)) {
         if (n < 7 || strcmp(key + n - 7, "Compact")) snprintf(out, cap, "%sCompact", key);
     } else if (bl >= 5 && key[bl - 1] == 'e') {
         snprintf(out, cap, "%.*s%s", (int)(bl - 1), key, slash);

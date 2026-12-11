@@ -41,6 +41,8 @@ VERSIONS = [
     Version("ios9", "iOS 9", "ios", ["ios9"], "9.3.5"),
     Version("ios10", "iOS 10", "ios", ["ios10"], "10.3.4"),
     Version("siri7", "iOS 7 Siri", "ios", ["ios7"], "7.1.2"),
+    Version("siri8", "iOS 8 Siri", "ios", ["ios8"], "8.4.1"),
+    Version("siri10", "iOS 10 Siri", "ios", ["ios10"], "10.3.4"),
     Version("mac107", "Lion", "mac", ["ios5", "ios6"], "10.7"),
     Version("mac108", "Mountain Lion", "mac", ["ios6", IOS7], "10.8"),
     Version("mac109", "Mavericks", "mac", [IOS7, "ios10"], "10.9"),
@@ -219,9 +221,10 @@ class Library:
                 b = build[:-1]
                 items.append(Item(key, VERSION[b], name, "enhanced", v.language, "installed",
                                   folder_size(os.path.join(dr, cv_voices.enhanced_folder(b), rest)), kind_of=(b, rest)))
-            elif build == cv_voices.SIRI:  # siri7/<Voice>[Compact]
+            elif build in (cv_voices.SIRI, "siri8", "siri10"):  # siri7/<Voice>[Compact] ...
+                where = build if build == cv_voices.SIRI else cv_voices.siri_release_folder(build, rest)
                 items.append(Item(key, VERSION[build], name, "compact" if rest.endswith("Compact") else "enhanced",
-                                  v.language, "installed", folder_size(os.path.join(dr, build, rest)),
+                                  v.language, "installed", folder_size(os.path.join(dr, where, rest)),
                                   kind_of=(build, rest)))
             else:  # mac10x/<Voice>[Compact]
                 compact = rest.endswith("Compact")
@@ -263,11 +266,12 @@ class Library:
                                   cv_compacts.download_size(era), entry=("compacts", {"era": era}), needs=needs))
         for e in cv_voices.siri_catalog():
             folder = cv_voices.siri_folder(e)
-            key = "%s/%s" % (cv_voices.SIRI, folder)
+            release = e.get("release", cv_voices.SIRI)
+            key = "%s/%s" % (release, folder)
             if key in have or not cv_firmware.language_wanted(e["locale"], wanted):
                 continue
-            needs = self.firmware_missing(VERSION[cv_voices.SIRI])
-            items.append(Item(key, VERSION[cv_voices.SIRI], e["name"],
+            needs = self.firmware_missing(VERSION[release])
+            items.append(Item(key, VERSION[release], e["name"],
                               "compact" if e["footprint"] == "compact" else "enhanced", e["locale"],
                               "needs" if needs else "available", e["size"], entry=("siri", e), needs=needs))
         with self._lock:

@@ -49,6 +49,8 @@ final class Library {
         new Version("ios9", "iOS 9", "9.3.5", false, "ios9"),
         new Version("ios10", "iOS 10", "10.3.4", false, "ios10"),
         new Version("siri7", "iOS 7 Siri", "7.1.2", false, "ios7"),
+        new Version("siri8", "iOS 8 Siri", "8.4.1", false, "ios8"),
+        new Version("siri10", "iOS 10 Siri", "10.3.4", false, "ios10"),
         new Version("mac107", "Lion", "10.7", true, "ios5", "ios6"),
         new Version("mac108", "Mountain Lion", "10.8", true, "ios6", IOS7),
         new Version("mac109", "Mavericks", "10.9", true, IOS7, "ios10"),
@@ -107,16 +109,16 @@ final class Library {
         File dl = Data.downloadsDir(c);
         for (VoiceInfo v : Data.allVoices(c)) {
             String build = v.key.substring(0, v.key.indexOf('/')), rest = v.key.substring(build.length() + 1);
-            if (build.matches("ios[3-6]|ios70")) {
+            if (build.matches("ios([3-9]|70|10)")) {  // built-in voices of every iOS release
                 compactNames.put(build + "/" + rest, v.voice);
                 out.add(new Item(v.key, version(build), v.voice, "compact", v.language, true, true, 0, null));
             } else if (build.endsWith("e")) {
                 String b = build.substring(0, build.length() - 1);
                 out.add(new Item(v.key, version(b), v.voice, "enhanced", v.language, false, true,
                         folderSize(new File(dl, b + "/" + rest)), null));
-            } else if (build.equals("siri7")) {
+            } else if (build.startsWith("siri")) {  // a later release's unchanged voices are the earlier download
                 out.add(new Item(v.key, version(build), v.voice, rest.endsWith("Compact") ? "compact" : "enhanced",
-                        v.language, false, true, folderSize(new File(dl, build + "/" + rest)), null));
+                        v.language, false, true, folderSize(new File(dl, Native.siriFolder(build, rest) + "/" + rest)), null));
             } else if (version(build) != null) {
                 boolean compact = rest.endsWith("Compact");
                 out.add(new Item(v.key, version(build), v.voice, compact ? "compact" : "premium", v.language, false, true,
@@ -137,7 +139,7 @@ final class Library {
                         "enhanced", d.name, false, false, d.size, d));
             } else if (d.kind.equals("siri")) {
                 boolean compact = d.name.endsWith("Compact");
-                out.add(new Item("siri7/" + d.name, version("siri7"), compact ? d.name.substring(0, d.name.length() - 7) : d.name,
+                out.add(new Item(d.build + "/" + d.name, version(d.build), compact ? d.name.substring(0, d.name.length() - 7) : d.name,
                         compact ? "compact" : "enhanced", d.locale, false, false, d.size, d));
             } else if (d.kind.equals("compacts")) {  // one download brings all of them
                 Map<String, String> locales;

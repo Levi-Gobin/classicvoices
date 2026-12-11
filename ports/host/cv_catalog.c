@@ -2,6 +2,7 @@
 // voices.py and the iOS app's VoiceCatalog (compact fallbacks, fixed pitch).
 #include "cv_catalog.h"
 #include "vxlang.h"
+#include "vxstream.h"
 
 #include <ctype.h>
 #include <dirent.h>
@@ -309,6 +310,39 @@ size_t cv_scan_voices(const char *voices_root, const char *downloads_root, CvVoi
         }
         free_dirs(dirs, nd);
     }
+    // iOS 8's and 10's Siri voices, on their own engines: every Siri download whose recordings that release had
+    // (vxs_siri_folder: the unchanged ones are iOS 7's downloads)
+    for (int rel = 0; rel < 2 && downloads_root; rel++) {
+        const char *release = rel ? "siri10" : "siri8", *engine = rel ? "ios10" : "ios8", *label = rel ? "iOS 10 Siri" : "iOS 8 Siri";
+        if (!has_engine(voices_root, engine)) continue;
+        const char *folders[] = {"siri7", "siri8", "siri10"};
+        for (int fi = 0; fi < 3; fi++) {
+            snprintf(p, sizeof p, "%s/%s", downloads_root, folders[fi]);
+            char **dirs;
+            size_t nd = list_dirs(p, &dirs);
+            for (size_t i = 0; i < nd; i++) {
+                if (strcmp(vxs_siri_folder(release, dirs[i]), folders[fi])) continue;  // not this release's recording
+                size_t len = strlen(dirs[i]);
+                int compact = len > 7 && strcmp(dirs[i] + len - 7, "Compact") == 0;
+                char name[64], lc[16], hdr[1300], loc[32];
+                snprintf(hdr, sizeof hdr, "%s/%s/broker.hdr", p, dirs[i]);
+                if (!is_file(hdr)) continue;
+                if (!broker_info(hdr, name, sizeof name, lc, sizeof lc))
+                    snprintf(name, sizeof name, "%.*s", (int)(compact ? len - 7 : len), dirs[i]);
+                snprintf(hdr, sizeof hdr, "%s/%s/locale", p, dirs[i]);
+                read_small(hdr, loc, sizeof loc);
+                if (!loc[0]) snprintf(loc, sizeof loc, "%s", langcode_locale(lc));
+                CvVoice *v = push(&l);
+                snprintf(v->key, sizeof v->key, "%s/%s", release, dirs[i]);
+                snprintf(v->name, sizeof v->name, "%s (%s, %s)", name, label, compact ? "compact" : "enhanced");
+                snprintf(v->voice, sizeof v->voice, "%s", name);
+                snprintf(v->language, sizeof v->language, "%s", loc);
+                v->quality = compact ? 1 : 2;
+                v->female = female_name(name);
+            }
+            free_dirs(dirs, nd);
+        }
+    }
     drop_hidden(voices_root, &l);
     *out = l.v;
     return l.n;
@@ -372,7 +406,7 @@ const CvVoice *cv_find_voice(const CvVoice *v, size_t n, const char *name_or_key
 static const CvVoice *g_order_v;
 
 static int release_rank(const char *key) {
-    static const char *order[] = {"ios3", "ios4", "ios5", "ios6", "ios70", "ios7", "ios8", "ios9", "ios10", "siri7", "mac107", "mac108", "mac109"};
+    static const char *order[] = {"ios3", "ios4", "ios5", "ios6", "ios70", "ios7", "ios8", "ios9", "ios10", "siri7", "siri8", "siri10", "mac107", "mac108", "mac109"};
     size_t bl = strcspn(key, "/");
     if (bl && key[bl - 1] == 'e' && !strncmp(key, "ios", 3)) bl--;  // "ios6e": the iOS 6 release
     for (size_t i = 0; i < sizeof order / sizeof order[0]; i++)
@@ -413,6 +447,8 @@ const char *cv_voice_build(const CvVoice *v) {
     }
     if (!strncmp(k, "mac10", 5)) return "ios6";
     if (!strncmp(k, "siri7/", 6)) return "ios7";  // 7.1.2's engine (7.0.6's runs the iOS 7.0 voices)
+    if (!strncmp(k, "siri8/", 6)) return "ios8";
+    if (!strncmp(k, "siri10/", 7)) return "ios10";
     for (size_t i = 0; i < sizeof builds / sizeof builds[0]; i++) {
         size_t n = strlen(builds[i]);
         if (!strncmp(k, builds[i], n) && (k[n] == '/' || (k[n] == 'e' && k[n + 1] == '/'))) return builds[i];

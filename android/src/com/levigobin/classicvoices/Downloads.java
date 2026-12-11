@@ -161,11 +161,15 @@ final class Downloads {
                 if (!Languages.isWanted(locale, wanted)) continue;
                 boolean compact = v.getString("footprint").equals("compact");
                 String folder = v.getString("name") + (compact ? "Compact" : "");
-                if (new File(dl, "siri7/" + folder + "/broker.hdr").isFile()) continue;
-                String label = v.getString("name") + ", " + (compact ? "compact" : "enhanced") + " (iOS 7 Siri, " + locale + ")";
-                Item it = new Item("siri", label, "siri7", folder, locale, https(v.getString("url")), v.getLong("size"),
+                // the release whose recording it is (iOS 8's and 10's new ones go in their own folder)
+                String release = v.optString("release", "siri7");
+                if (new File(dl, release + "/" + folder + "/broker.hdr").isFile()) continue;
+                String engine = release.equals("siri8") ? "ios8" : release.equals("siri10") ? "ios10" : "ios7";
+                String label = v.getString("name") + ", " + (compact ? "compact" : "enhanced") + " (" + Library.version(release).name
+                        + ", " + locale + ")";
+                Item it = new Item("siri", label, release, folder, locale, https(v.getString("url")), v.getLong("size"),
                         v.optString("sha1", null));
-                if (!Data.hasEngine(c, "ios7")) it.needs.add("ios7");  // 7.1.2's engine: a small fetch (RangeFs)
+                if (!Data.hasEngine(c, engine)) it.needs.add(engine);  // (7.1.2's engine: a small fetch, RangeFs)
                 out.add(it);
             }
         } catch (JSONException e) {

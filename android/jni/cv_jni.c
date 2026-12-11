@@ -352,6 +352,17 @@ JNIEXPORT void JNICALL Java_com_levigobin_classicvoices_Native_preload(JNIEnv *e
     free(k);
 }
 
+// The Downloads folder holding a Siri voice of a release (vxs_siri_folder).
+JNIEXPORT jstring JNICALL Java_com_levigobin_classicvoices_Native_siriFolder(JNIEnv *env, jclass cls, jstring release,
+                                                                            jstring folder) {
+    (void)cls;
+    const char *r = (*env)->GetStringUTFChars(env, release, NULL), *f = (*env)->GetStringUTFChars(env, folder, NULL);
+    const char *out = vxs_siri_folder(r, f);
+    (*env)->ReleaseStringUTFChars(env, release, r);
+    (*env)->ReleaseStringUTFChars(env, folder, f);
+    return (*env)->NewStringUTF(env, out);
+}
+
 JNIEXPORT jstring JNICALL Java_com_levigobin_classicvoices_Native_lastError(JNIEnv *env, jclass cls) {
     (void)cls;
     pthread_rwlock_rdlock(&g_life);

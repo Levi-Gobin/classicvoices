@@ -9,7 +9,8 @@
    "size": 9712096,
    "unarchivedSize": 15647312,
    "sha1": "edbaddd5e522f6ad698eb77bffca0111b95f9b81",
-   "needs": ""
+   "needs": "",
+   "release": "siri7"
   },
   {
    "name": "Helena",
@@ -20,7 +21,8 @@
    "size": 173257385,
    "unarchivedSize": 206000424,
    "sha1": "a338e4d72e1368aa7f60e5881aedde6049086a19",
-   "needs": ""
+   "needs": "",
+   "release": "siri7"
   },
   {
    "name": "Martin",
@@ -31,7 +33,8 @@
    "size": 9827064,
    "unarchivedSize": 15792602,
    "sha1": "3ead48dd23e8559445dff42b0b23ad5665da07f3",
-   "needs": ""
+   "needs": "",
+   "release": "siri7"
   },
   {
    "name": "Martin",
@@ -42,7 +45,8 @@
    "size": 172939154,
    "unarchivedSize": 204916853,
    "sha1": "f263753aff073947dcf1a68f47c3670b158d99d6",
-   "needs": ""
+   "needs": "",
+   "release": "siri7"
   },
   {
    "name": "Catherine",
@@ -53,7 +57,8 @@
    "size": 2509521,
    "unarchivedSize": 3293070,
    "sha1": "6df66785c1dadd243e1b2ffba1b24c683b50a8cc",
-   "needs": ""
+   "needs": "",
+   "release": "siri7"
   },
   {
    "name": "Catherine",
@@ -64,7 +69,8 @@
    "size": 188476997,
    "unarchivedSize": 215167598,
    "sha1": "42047fa6cc8ca979bf7c789e7ea8a91d75016907",
-   "needs": "ios7"
+   "needs": "ios7",
+   "release": "siri7"
   },
   {
    "name": "Gordon",
@@ -75,7 +81,8 @@
    "size": 2593647,
    "unarchivedSize": 3415193,
    "sha1": "5704432d4ef0085a5073cb55a706485d4876a029",
-   "needs": ""
+   "needs": "",
+   "release": "siri7"
   },
   {
    "name": "Gordon",
@@ -86,7 +93,8 @@
    "size": 156123423,
    "unarchivedSize": 182984775,
    "sha1": "4c37f8882603cb84634e5e18b8fc938d70510b99",
-   "needs": "ios7"
+   "needs": "ios7",
+   "release": "siri7"
   },
   {
    "name": "Arthur",
@@ -97,7 +105,8 @@
    "size": 5264599,
    "unarchivedSize": 6350452,
    "sha1": "a63f5808c96d2f0dcaf570cd12b485a67c060d52",
-   "needs": ""
+   "needs": "",
+   "release": "siri7"
   },
   {
    "name": "Arthur",
@@ -108,7 +117,8 @@
    "size": 138899740,
    "unarchivedSize": 161982685,
    "sha1": "f02ae7b0d7538c1d1c1f440ff3397fdb728352d9",
-   "needs": "ios7"
+   "needs": "ios7",
+   "release": "siri7"
   },
   {
    "name": "Martha",
@@ -119,7 +129,8 @@
    "size": 5241492,
    "unarchivedSize": 6344861,
    "sha1": "884c8c71e7992d4735dbaf553e5f436cfcb6deec",
-   "needs": ""
+   "needs": "",
+   "release": "siri7"
   },
   {
    "name": "Martha",
@@ -130,7 +141,8 @@
    "size": 167349893,
    "unarchivedSize": 191237133,
    "sha1": "6737d7f68efa667c00944618b9b8d739b7eebea2",
-   "needs": "ios7"
+   "needs": "ios7",
+   "release": "siri7"
   },
   {
    "name": "Aaron",
@@ -141,7 +153,8 @@
    "size": 6543834,
    "unarchivedSize": 11792431,
    "sha1": "ba16f62a78b901b383657498ad4ed2b9150a2b38",
-   "needs": ""
+   "needs": "",
+   "release": "siri7"
   },
   {
    "name": "Aaron",
@@ -152,7 +165,8 @@
    "size": 128219036,
    "unarchivedSize": 153109684,
    "sha1": "9f9d70bbaab2fa17efd158783936cd009484cccf",
-   "needs": ""
+   "needs": "",
+   "release": "siri7"
   },
   {
    "name": "Nicky",
@@ -163,7 +177,8 @@
    "size": 6706514,
    "unarchivedSize": 12088055,
    "sha1": "61574c959ac61ab83af9c89c2f191e36aadb2d8d",
-   "needs": ""
+   "needs": "",
+   "release": "siri7"
   },
   {
    "name": "Nicky",
@@ -174,7 +189,8 @@
    "size": 129650073,
    "unarchivedSize": 155377363,
    "sha1": "e467587fe1302f62314efd94692a8d35ccdc68b1",
-   "needs": ""
+   "needs": "",
+   "release": "siri7"
   },
   {
    "name": "Daniel",
@@ -185,7 +201,8 @@
    "size": 7737645,
    "unarchivedSize": 9695880,
    "sha1": "e7660c652ea8d691f2ede19ee961892cca2abb4e",
-   "needs": ""
+   "needs": "",
+   "release": "siri7"
   },
   {
    "name": "Daniel",
@@ -196,7 +213,8 @@
    "size": 148808443,
    "unarchivedSize": 174026976,
    "sha1": "41190d59206e3cb7d9f83144fee7e3663d4dbd2c",
-   "needs": ""
+   "needs": "",
+   "release": "siri7"
   },
   {
    "name": "Marie",
@@ -207,7 +225,8 @@
    "size": 7688281,
    "unarchivedSize": 9664186,
    "sha1": "ece0965f0689475869a1c9af3e1fac73d14de07b",
-   "needs": ""
+   "needs": "",
+   "release": "siri7"
   },
   {
    "name": "Marie",
@@ -218,7 +237,8 @@
    "size": 152516099,
    "unarchivedSize": 177691041,
    "sha1": "4db60fec2223cc89d26706d111e352fb4a4d7cb3",
-   "needs": ""
+   "needs": "",
+   "release": "siri7"
   },
   {
    "name": "Hattori",
@@ -229,7 +249,8 @@
    "size": 2985627,
    "unarchivedSize": 4000940,
    "sha1": "c3fb804789f3e7aeca943c4fd6cf1534ba07ddf0",
-   "needs": ""
+   "needs": "",
+   "release": "siri7"
   },
   {
    "name": "Hattori",
@@ -240,7 +261,8 @@
    "size": 164374268,
    "unarchivedSize": 191237294,
    "sha1": "22d8f6170280089e17731cfb6f6f9d274b4819d4",
-   "needs": "ios7"
+   "needs": "ios7",
+   "release": "siri7"
   },
   {
    "name": "O-ren",
@@ -251,7 +273,8 @@
    "size": 2830975,
    "unarchivedSize": 3820073,
    "sha1": "c78f7953c267998e7e48d4c7f32209a387a7b984",
-   "needs": ""
+   "needs": "",
+   "release": "siri7"
   },
   {
    "name": "O-ren",
@@ -262,7 +285,8 @@
    "size": 178958169,
    "unarchivedSize": 206983138,
    "sha1": "a763ffcc97ea4016c25f7b32c6f1c911d312b2f0",
-   "needs": "ios7"
+   "needs": "ios7",
+   "release": "siri7"
   },
   {
    "name": "Li-mu",
@@ -273,7 +297,8 @@
    "size": 7005170,
    "unarchivedSize": 13791770,
    "sha1": "aab2bc836257c5c33585348358b4cc7c083a0b6b",
-   "needs": "ios7"
+   "needs": "ios7",
+   "release": "siri7"
   },
   {
    "name": "Li-mu",
@@ -284,7 +309,8 @@
    "size": 173959373,
    "unarchivedSize": 212763021,
    "sha1": "88a3792b2176e50c2798662a9001210c3495af73",
-   "needs": "ios7"
+   "needs": "ios7",
+   "release": "siri7"
   },
   {
    "name": "Yu-shu",
@@ -295,7 +321,8 @@
    "size": 6948116,
    "unarchivedSize": 13760439,
    "sha1": "2f564d18cf13c5fa1169615033c3e323a2e2427a",
-   "needs": "ios7"
+   "needs": "ios7",
+   "release": "siri7"
   },
   {
    "name": "Yu-shu",
@@ -306,7 +333,104 @@
    "size": 191674571,
    "unarchivedSize": 227640600,
    "sha1": "f7cf3238fdd97b51c6c74f94be752191248eb21b",
-   "needs": "ios7"
+   "needs": "ios7",
+   "release": "siri7"
+  },
+  {
+   "name": "Martin",
+   "locale": "de-DE",
+   "gender": "male",
+   "footprint": "compact",
+   "url": "http://appldnld.apple.com/ios8.2/031-18014-20150324-4899532A-D251-11E4-A3B3-D0DA73E5274D/com_apple_MobileAsset_VoiceServices_CustomVoice/c056aefbadeb57cabb4c354b34a17f45af810d99.zip",
+   "size": 9892324,
+   "unarchivedSize": 15895632,
+   "sha1": "4afbe81952da86eb95ee29707e15eb031117508d",
+   "needs": "",
+   "release": "siri8"
+  },
+  {
+   "name": "Gordon",
+   "locale": "en-AU",
+   "gender": "male",
+   "footprint": "compact",
+   "url": "http://appldnld.apple.com/ios8.2/031-18014-20150324-4899532A-D251-11E4-A3B3-D0DA73E5274D/com_apple_MobileAsset_VoiceServices_CustomVoice/cf26f767db92f6d6d6a2f6244eb67da0b162e58d.zip",
+   "size": 2604594,
+   "unarchivedSize": 3440086,
+   "sha1": "f6b7d679d8014974fe5dc51e7f3437f55f3414f1",
+   "needs": "",
+   "release": "siri8"
+  },
+  {
+   "name": "Gordon",
+   "locale": "en-AU",
+   "gender": "male",
+   "footprint": "premium",
+   "url": "http://appldnld.apple.com/ios8.2/031-18014-20150324-4899532A-D251-11E4-A3B3-D0DA73E5274D/com_apple_MobileAsset_VoiceServices_CustomVoice/0aea14c1839a9ffe674bcf7e5fa670753cb91a0a.zip",
+   "size": 156207326,
+   "unarchivedSize": 183134053,
+   "sha1": "e9247bb91ec0460e53ce33ff86550fa50b5f6a7c",
+   "needs": "",
+   "release": "siri8"
+  },
+  {
+   "name": "Nicky",
+   "locale": "en-US",
+   "gender": "female",
+   "footprint": "compact",
+   "url": "http://appldnld.apple.com/ios8.2/031-18014-20150324-4899532A-D251-11E4-A3B3-D0DA73E5274D/com_apple_MobileAsset_VoiceServices_CustomVoice/f1911c55e1b3c20af769b14e1783e40e789b779f.zip",
+   "size": 7468575,
+   "unarchivedSize": 14211879,
+   "sha1": "89b5299a848864f9a2a7dc23c86b443b12e2b865",
+   "needs": "",
+   "release": "siri8"
+  },
+  {
+   "name": "Nicky",
+   "locale": "en-US",
+   "gender": "female",
+   "footprint": "premium",
+   "url": "http://appldnld.apple.com/ios8.2/031-18014-20150324-4899532A-D251-11E4-A3B3-D0DA73E5274D/com_apple_MobileAsset_VoiceServices_CustomVoice/824162f7ed1e480614ef53e3cda8339ef843467e.zip",
+   "size": 168418895,
+   "unarchivedSize": 197240049,
+   "sha1": "5956733274568bf333ebf77c223748e1bf5722fe",
+   "needs": "",
+   "release": "siri8"
+  },
+  {
+   "name": "Martin",
+   "locale": "de-DE",
+   "gender": "male",
+   "footprint": "compact",
+   "url": "http://appldnld.apple.com/ios10.0/031-74307-20160830-CCF9CE46-6973-11E6-81AB-B26834D2D062/com_apple_MobileAsset_VoiceServices_CustomVoice/fd5f802b906e1c0a16382d62f1502f2991d00277.zip",
+   "size": 9912655,
+   "unarchivedSize": 16084992,
+   "sha1": "0c73252d04e03ff5eb544cda8a7150d2e3f352d7",
+   "needs": "",
+   "release": "siri10"
+  },
+  {
+   "name": "Nicky",
+   "locale": "en-US",
+   "gender": "female",
+   "footprint": "compact",
+   "url": "http://appldnld.apple.com/ios10.0/031-74307-20160830-CCF9CE46-6973-11E6-81AB-B26834D2D062/com_apple_MobileAsset_VoiceServices_CustomVoice/a5c67011a7113689338b4c2b150bcd3d2d722f79.zip",
+   "size": 7813835,
+   "unarchivedSize": 14835712,
+   "sha1": "9967b80d11a85d604b7c669f0db49e492b12f57d",
+   "needs": "",
+   "release": "siri10"
+  },
+  {
+   "name": "Nicky",
+   "locale": "en-US",
+   "gender": "female",
+   "footprint": "premium",
+   "url": "http://appldnld.apple.com/ios10.0/031-74307-20160830-CCF9CE46-6973-11E6-81AB-B26834D2D062/com_apple_MobileAsset_VoiceServices_CustomVoice/f4efc8e985d5ba8891f1d3fd3afeb582ec969ec2.zip",
+   "size": 170205365,
+   "unarchivedSize": 199036928,
+   "sha1": "092b6d7ae7373532e0bc873a42f6dd37807362be",
+   "needs": "",
+   "release": "siri10"
   }
  ]
 }

@@ -64,6 +64,14 @@ enum VoiceCatalog {
     /// spoken by 7.1.2's engine (vxstream.c open_engine).
     static let siri = (build: "siri7", name: "iOS 7 Siri", version: "7.1.2")
 
+    /// iOS 8's and 10's Siri voices, on their own engines; the ones whose recordings that release didn't change
+    /// are the earlier download (vxs_siri_folder in core/vxstream.c: the voices it lists are new).
+    static let siriReleases = [(build: "siri8", name: "iOS 8 Siri", version: "8.4.1", engine: "ios8"),
+                               (build: "siri10", name: "iOS 10 Siri", version: "10.3.4", engine: "ios10")]
+
+    /// The Downloads folder holding a Siri voice of a release ("siri7", "siri8" or "siri10").
+    static func siriFolder(_ release: String, _ folder: String) -> String { String(cString: vxs_siri_folder(release, folder)) }
+
     struct Entry: Hashable, Codable {
         let build: String      // "ios6" / "ios5" / "ios4" / "ios3" / "ios70", or a Mac era "mac107"
         let buildName: String  // "iOS 6" / "Lion"
@@ -81,7 +89,7 @@ enum VoiceCatalog {
         }
         var displayName: String {
             if macinTalk { return "\(name) (\(buildName))" }
-            if build == VoiceCatalog.siri.build { return "\(name) (\(buildName)\(enhanced ? " Enhanced" : ""))" }
+            if build.hasPrefix("siri") { return "\(name) (\(buildName)\(enhanced ? " Enhanced" : ""))" }
             if macDir != nil { return "\(name) (\(buildName) \(premium ? "Premium" : "Compact"))" }
             return "\(name) (\(buildName)\(enhanced ? " Enhanced" : ""))"
         }
@@ -194,6 +202,29 @@ enum VoiceCatalog {
             guard let language = locale ?? nuanceLanguages[tag("langcode", in: xml) ?? ""] else { continue }
             out.append(Entry(build: siri.build, buildName: siri.name, version: siri.version, language: language,
                              name: voice, enhanced: !name.hasSuffix("Compact"), macDir: name))
+        }
+        return out + laterSiriVoices(in: base)
+    }
+
+    /// iOS 8's and 10's Siri voices: every downloaded Siri voice whose recordings that release had.
+    private static func laterSiriVoices(in base: URL) -> [Entry] {
+        guard let root else { return [] }
+        var out: [Entry] = []
+        for r in siriReleases where FileManager.default.fileExists(atPath: root.appendingPathComponent("\(r.engine)/voiced").path) {
+            for dirName in ["siri7", "siri8", "siri10"] {
+                let dir = base.appendingPathComponent(dirName)
+                guard let names = try? FileManager.default.contentsOfDirectory(atPath: dir.path) else { continue }
+                for name in names.sorted() where !name.hasPrefix(".") && siriFolder(r.build, name) == dirName {
+                    let vdir = dir.appendingPathComponent(name)
+                    guard let xml = try? String(contentsOf: vdir.appendingPathComponent("broker.hdr"), encoding: .isoLatin1),
+                          let voice = tag("voice", in: xml) else { continue }
+                    let locale = (try? String(contentsOf: vdir.appendingPathComponent("locale"), encoding: .utf8))?
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard let language = locale ?? nuanceLanguages[tag("langcode", in: xml) ?? ""] else { continue }
+                    out.append(Entry(build: r.build, buildName: r.name, version: r.version, language: language,
+                                     name: voice, enhanced: !name.hasSuffix("Compact"), macDir: name))
+                }
+            }
         }
         return out
     }
@@ -471,6 +502,7 @@ enum VoiceCatalog {
         for (build, _, _) in builds { add(b + "/" + build) }
         for (era, _, _) in macEras { add(b + "/" + era) }
         add(b + "/" + siri.build)
+        for r in siriReleases { add(b + "/" + r.build) }
         for (gen, _, _) in macinTalkEras { add(b + "/" + gen); add(b + "/" + gen + "/Voices") }
         return out
     }

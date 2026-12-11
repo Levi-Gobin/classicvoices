@@ -19,11 +19,13 @@ final class SiriDownloads {
         let size: Int
         let unarchivedSize: Int
         let sha1: String
+        let release: String?    // "siri7" (when absent), "siri8", "siri10": the release whose recording it is
         var compact: Bool { footprint == "compact" }
         var folder: String { compact ? name + "Compact" : name }
-        var id: String { "\(VoiceCatalog.siri.build)/\(folder)" }
+        var releaseKey: String { release ?? VoiceCatalog.siri.build }
+        var id: String { "\(releaseKey)/\(folder)" }
         /// The identifier the system sees once it's here (VoiceCatalog.Entry.identifier).
-        var identifier: String { "com.levigobin.ClassicVoices.\(VoiceCatalog.siri.build).\(folder)" }
+        var identifier: String { "com.levigobin.ClassicVoices.\(releaseKey).\(folder)" }
     }
 
     private struct File: Codable { let voices: [Voice] }

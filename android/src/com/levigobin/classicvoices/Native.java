@@ -12,6 +12,8 @@ final class Native {
 
     /** key \t name \t voice \t language \t fallback \t quality \t female, one per voice. */
     static native String[] voices();
+    /** The Downloads folder ("siri7", "siri8", "siri10") holding a Siri voice of a release (vxs_siri_folder). */
+    static native String siriFolder(String release, String folder);
 
     /**
      * Apple's later pronunciation pack (a Pronunciation/<language> folder) for

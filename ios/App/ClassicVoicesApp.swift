@@ -671,14 +671,15 @@ final class DirectPlayer: ObservableObject {
         var build = parts[0]
         if build.hasPrefix("ios") && build.hasSuffix("e") {
             build.removeLast()
-        } else if !build.hasPrefix("mac") && build != VoiceCatalog.siri.build {
+        } else if !build.hasPrefix("mac") && !build.hasPrefix("siri") {
             return true  // built in (and MacinTalk, which has its own paths)
         }
         let fm = FileManager.default
         if build.hasPrefix("mac"), let root = VoiceCatalog.root,
            fm.fileExists(atPath: root.appendingPathComponent(key).path) { return true }
         guard let base = VoiceCatalog.enhancedRoot else { return false }
-        return fm.fileExists(atPath: base.appendingPathComponent(build).appendingPathComponent(parts[1]).path)
+        let folder = build.hasPrefix("siri") ? VoiceCatalog.siriFolder(build, parts[1]) : build
+        return fm.fileExists(atPath: base.appendingPathComponent(folder).appendingPathComponent(parts[1]).path)
     }
 }
 

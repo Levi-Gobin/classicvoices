@@ -105,11 +105,13 @@ def _listing(voices_root, downloads_root):
     for s in cv_voices.siri_catalog():
         if not firmware.language_wanted(s["locale"], wanted):
             continue
-        if os.path.isfile(os.path.join(downloads_root, cv_voices.SIRI, cv_voices.siri_folder(s), "broker.hdr")):
+        release = s.get("release", cv_voices.SIRI)
+        if os.path.isfile(os.path.join(downloads_root, release, cv_voices.siri_folder(s), "broker.hdr")):
             continue
-        needs = [] if cv_voices.has_engine(voices_root, cv_voices.SIRI_ENGINE) else [cv_voices.SIRI_ENGINE]
+        engine = dict((r, e) for r, e, _ in cv_voices.SIRI_RELEASES).get(release, cv_voices.SIRI_ENGINE)
+        needs = [] if cv_voices.has_engine(voices_root, engine) else [engine]
         kind = "compact" if s["footprint"] == "compact" else "enhanced"
-        label = "%s (%s, iOS 7 Siri, %s)" % (s["name"], s["locale"], kind)
+        label = "%s (%s, %s Siri, %s)" % (s["name"], s["locale"], {"siri8": "iOS 8", "siri10": "iOS 10"}.get(release, "iOS 7"), kind)
         out.append(("siri", s, label, s["size"], needs))
     return out
 
@@ -183,8 +185,8 @@ def download_enhanced(entry, downloads_root, progress):
 
 
 def download_siri(entry, downloads_root, progress):
-    """An iOS 7 Siri voice -> Downloads/siri7/<Name>[Compact]/, with its language beside it."""
-    dest = os.path.join(downloads_root, cv_voices.SIRI, cv_voices.siri_folder(entry))
+    """A Siri voice -> Downloads/<release: siri7, siri8, siri10>/<Name>[Compact]/, with its language beside it."""
+    dest = os.path.join(downloads_root, entry.get("release", cv_voices.SIRI), cv_voices.siri_folder(entry))
     kind = "compact" if entry["footprint"] == "compact" else "enhanced"
     _download_asset(entry, dest, "broker.hdr", "%s (Siri, %s)" % (entry["name"], kind), downloads_root, progress)
     with open(os.path.join(dest, "locale"), "w", encoding="utf-8") as f:

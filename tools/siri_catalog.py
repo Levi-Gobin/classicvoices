@@ -9,7 +9,10 @@ Japanese, Chinese), Vocalizer 5.2.3. They run on iOS 7.1.2's engine. The
 7.1 premium voices (their 2014 pmk data fails ttsSetParamList, 0x80000019, on
 7.0.6) and the Mandarin pair (Li-mu, Yu-shu: fe/fe_pw, the word segmenter 7.1
 added) need it: "needs": "ios7". The others also run on 7.0.6's engine where
-7.1.2's isn't imported. Not the iOS 8 and iOS 10 postings.
+7.1.2's isn't imported. Also the iOS 8 (compatibility 3) and iOS 10 (5) postings whose recordings are new
+in that release ("release": "siri8" / "siri10", downloaded into Downloads/<release>/): Gordon and Nicky and
+Martin's compact in iOS 8, Nicky and Martin's compact again in iOS 10 (core/vxstream.c vxs_siri_folder lists
+them; every other voice of those releases is the earlier download, said with that release's engine).
 
 Usage: siri_catalog.py <out.json> [catalog.xml]
 """
@@ -30,11 +33,20 @@ def main():
         with urllib.request.urlopen(CATALOG, timeout=120) as r:
             raw = r.read()
     voices = []
+    new = {"3": ("siri8", {"Gordon", "GordonCompact", "MartinCompact", "Nicky", "NickyCompact"}),
+           "5": ("siri10", {"MartinCompact", "Nicky", "NickyCompact"})}
     for a in plistlib.loads(raw)["Assets"]:
         compat = a.get("_CompatibilityVersion")
-        if compat not in ("1", "2"):
+        folder = a["Name"] + ("Compact" if a["Footprint"] == "compact" else "")
+        if compat in new:
+            release, folders = new[compat]
+            if folder not in folders:
+                continue
+        elif compat in ("1", "2"):
+            release = "siri7"
+        else:
             continue
-        needs = "ios7" if a["Languages"][0] == "zh-CN" or (compat == "2" and a["Footprint"] != "compact") else ""
+        needs = "ios7" if release == "siri7" and (a["Languages"][0] == "zh-CN" or (compat == "2" and a["Footprint"] != "compact")) else ""
         m = a.get("_Measurement")
         voices.append({
             "name": a["Name"],
@@ -46,8 +58,9 @@ def main():
             "unarchivedSize": a["_UnarchivedSize"],
             "sha1": m.hex() if isinstance(m, bytes) else "",
             "needs": needs,
+            "release": release,
         })
-    voices.sort(key=lambda v: (v["locale"], v["name"], v["footprint"]))
+    voices.sort(key=lambda v: (["siri7", "siri8", "siri10"].index(v["release"]), v["locale"], v["name"], v["footprint"]))
     json.dump({"voices": voices}, open(out, "w"), indent=1)
     print(f"{len(voices)} voices, {sum(v['size'] for v in voices) / 1e9:.1f} GB")
 

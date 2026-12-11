@@ -69,10 +69,26 @@ def siri_folder(entry):
     return entry["name"] + ("Compact" if entry["footprint"] == "compact" else "")
 
 
-def siri_locale(downloads_root, folder):
+# iOS 8's and 10's Siri voices run on their own engine; the ones whose recordings that release didn't change
+# are the earlier release's download (core/vxstream.c vxs_siri_folder, the same lists).
+SIRI_RELEASES = (("siri8", "ios8", "iOS 8 Siri"), ("siri10", "ios10", "iOS 10 Siri"))
+_SIRI_NEW8 = ("Gordon", "GordonCompact", "MartinCompact", "Nicky", "NickyCompact")
+_SIRI_NEW10 = ("MartinCompact", "Nicky", "NickyCompact")
+
+
+def siri_release_folder(release, folder):
+    """The Downloads folder ("siri7", "siri8", "siri10") holding a Siri voice of a release."""
+    if release == "siri10" and folder in _SIRI_NEW10:
+        return "siri10"
+    if release in ("siri8", "siri10") and folder in _SIRI_NEW8:
+        return "siri8"
+    return "siri7"
+
+
+def siri_locale(downloads_root, folder, where=SIRI):
     """A downloaded Siri voice's language: the locale file written beside it, else the catalog's."""
     try:
-        with open(os.path.join(downloads_root, SIRI, folder, "locale"), encoding="utf-8") as f:
+        with open(os.path.join(downloads_root, where, folder, "locale"), encoding="utf-8") as f:
             tag = f.read().strip()
             if tag:
                 return tag
@@ -185,6 +201,19 @@ def scan(voices_root, downloads_root, include_hidden=False):
             kind = "compact" if folder.endswith("Compact") else "enhanced"
             out.append(Voice("%s/%s" % (SIRI, folder), "%s (iOS 7 Siri, %s)" % (name, kind),
                              siri_locale(downloads_root, folder)))
+    for release, engine, label in SIRI_RELEASES:
+        if not has_engine(voices_root, engine):
+            continue
+        for where in ("siri7", "siri8", "siri10"):
+            dl = os.path.join(downloads_root, where)
+            for folder in sorted(os.listdir(dl)) if os.path.isdir(dl) else []:
+                if siri_release_folder(release, folder) != where:
+                    continue  # not this release's recording
+                name = broker_voice_name(os.path.join(dl, folder, "broker.hdr"))
+                if name:
+                    kind = "compact" if folder.endswith("Compact") else "enhanced"
+                    out.append(Voice("%s/%s" % (release, folder), "%s (%s, %s)" % (name, label, kind),
+                                     siri_locale(downloads_root, folder, where)))
     if not include_hidden:
         hidden = hidden_keys(voices_root)
         out = [v for v in out if v.key not in hidden]

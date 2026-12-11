@@ -14,7 +14,9 @@ struct VoiceVersion: Identifiable, Hashable {
     /// Menu title: "iOS 6" / "10.7 Lion".
     var menuName: String { platform == .iOS ? name : "\(number) \(name)" }
     /// How the test sentence names it: "iOS 6" / "Mac OS X Lion" / "Siri in iOS 7".
-    var spokenName: String { id == "siri7" ? "Siri in iOS 7" : platform == .iOS ? name : "Mac OS X \(name)" }
+    var spokenName: String {
+        id.hasPrefix("siri") ? "Siri in iOS \(id.dropFirst(4))" : platform == .iOS ? name : "Mac OS X \(name)"
+    }
 
     static let all: [VoiceVersion] = [
         .init(id: "ios3", platform: .iOS, name: "iOS 3", number: "3.1.3", builds: ["ios3"]),
@@ -27,6 +29,8 @@ struct VoiceVersion: Identifiable, Hashable {
         .init(id: "ios9", platform: .iOS, name: "iOS 9", number: "9.3.5", builds: ["ios9"]),
         .init(id: "ios10", platform: .iOS, name: "iOS 10", number: "10.3.4", builds: ["ios10"]),
         .init(id: "siri7", platform: .iOS, name: "iOS 7 Siri", number: "7.1.2", builds: ["siri7"]),
+        .init(id: "siri8", platform: .iOS, name: "iOS 8 Siri", number: "8.4.1", builds: ["siri8"]),
+        .init(id: "siri10", platform: .iOS, name: "iOS 10 Siri", number: "10.3.4", builds: ["siri10"]),
         .init(id: "tiger", platform: .macOS, name: "Tiger", number: "10.4", builds: ["mt104"]),
         .init(id: "leopard", platform: .macOS, name: "Leopard", number: "10.5", builds: ["mt105"]),
         .init(id: "snowleopard", platform: .macOS, name: "Snow Leopard", number: "10.6", builds: ["mt106"]),
@@ -72,7 +76,7 @@ struct VoiceItem: Identifiable, Hashable {
         let enhanced = kind == .enhanced || kind == .premium
         let english = language.hasPrefix("en") || kind == .macinTalk
         // "Siri in iOS 7" is English; other languages name the version as the list does ("iOS 7 Siri")
-        let from = english || version.id != "siri7" ? version.spokenName : version.name
+        let from = english || !version.id.hasPrefix("siri") ? version.spokenName : version.name
         let forms = Greetings.forms(for: english ? "en" : language)
         return forms[enhanced ? 1 : 0].replacingOccurrences(of: "{name}", with: name)
             .replacingOccurrences(of: "{version}", with: from)
@@ -170,13 +174,19 @@ final class VoiceLibrary {
             }
         }
         for v in SiriDownloads.catalog {
-            guard let version = VoiceVersion.of(build: VoiceCatalog.siri.build) else { continue }
-            if var item = byID[v.identifier] {
-                item.siriVoice = v
-                byID[v.identifier] = item
-            } else {
-                add(VoiceItem(id: v.identifier, version: version, language: v.locale, name: v.name,
-                              kind: v.compact ? .compact : .enhanced, siriVoice: v))
+            // a recording is listed under its release and under each later one that kept it (one download)
+            for release in ["siri7", "siri8", "siri10"] where release == v.releaseKey
+                || (["siri7", "siri8", "siri10"].firstIndex(of: release)! > ["siri7", "siri8", "siri10"].firstIndex(of: v.releaseKey)!
+                    && VoiceCatalog.siriFolder(release, v.folder) == v.releaseKey) {
+                guard let version = VoiceVersion.of(build: release) else { continue }
+                let id = "com.levigobin.ClassicVoices.\(release).\(v.folder)"
+                if var item = byID[id] {
+                    item.siriVoice = v
+                    byID[id] = item
+                } else {
+                    add(VoiceItem(id: id, version: version, language: v.locale, name: v.name,
+                                  kind: v.compact ? .compact : .enhanced, siriVoice: v))
+                }
             }
         }
         for v in DiscDownloads.catalog {
