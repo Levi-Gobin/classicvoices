@@ -15,7 +15,7 @@ static const struct { const char *build, *label; } kIos[] = {
     {"ios3", "iOS 3"}, {"ios4", "iOS 4"}, {"ios5", "iOS 5"}, {"ios6", "iOS 6"}, {"ios70", "iOS 7"},
     // iOS 7.1 (7.1.2: its engine also runs the Siri and Mavericks compact voices) and iOS 10 (10.3.4: also the
     // Mavericks premium voices); each has its own voices only when they were imported with it
-    {"ios7", "iOS 7.1"}, {"ios10", "iOS 10"}};
+    {"ios7", "iOS 7.1"}, {"ios9", "iOS 9"}, {"ios10", "iOS 10"}};
 static const struct { const char *era, *label, *compact_engine, *premium_engine; } kMac[] = {
     {"mac107", "Lion", "ios6", "ios6"},
     {"mac108", "Mountain Lion", "ios6", "ios6"},
@@ -214,10 +214,10 @@ size_t cv_scan_voices(const char *voices_root, const char *downloads_root, CvVoi
         }
         free_dirs(langs, nl);
     }
-    // enhanced iOS 5 / 6 / 7 voices
+    // enhanced iOS 5 / 6 / 7 / 9 / 10 voices (iOS 10's are iOS 9's downloads: vxstream.c open_engine)
     for (size_t b = 2; b < sizeof kIos / sizeof kIos[0]; b++) {
         if (!has_engine(voices_root, kIos[b].build) || !downloads_root) continue;
-        snprintf(p, sizeof p, "%s/%s", downloads_root, kIos[b].build);
+        snprintf(p, sizeof p, "%s/%s", downloads_root, !strcmp(kIos[b].build, "ios10") ? "ios9" : kIos[b].build);
         char **langs;
         size_t nl = list_dirs(p, &langs);
         for (size_t i = 0; i < nl; i++) {
@@ -372,7 +372,7 @@ const CvVoice *cv_find_voice(const CvVoice *v, size_t n, const char *name_or_key
 static const CvVoice *g_order_v;
 
 static int release_rank(const char *key) {
-    static const char *order[] = {"ios3", "ios4", "ios5", "ios6", "ios70", "ios7", "ios10", "siri7", "mac107", "mac108", "mac109"};
+    static const char *order[] = {"ios3", "ios4", "ios5", "ios6", "ios70", "ios7", "ios9", "ios10", "siri7", "mac107", "mac108", "mac109"};
     size_t bl = strcspn(key, "/");
     if (bl && key[bl - 1] == 'e' && !strncmp(key, "ios", 3)) bl--;  // "ios6e": the iOS 6 release
     for (size_t i = 0; i < sizeof order / sizeof order[0]; i++)
@@ -405,7 +405,7 @@ void cv_list_order(const CvVoice *v, size_t n, size_t *order) {
 }
 
 const char *cv_voice_build(const CvVoice *v) {
-    static const char *builds[] = {"ios3", "ios4", "ios5", "ios6", "ios7", "ios70", "ios10"};
+    static const char *builds[] = {"ios3", "ios4", "ios5", "ios6", "ios7", "ios70", "ios9", "ios10"};
     const char *k = v->key;
     if (!strncmp(k, "mac109/", 7)) {
         size_t n = strlen(k);

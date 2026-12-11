@@ -275,8 +275,14 @@ static Vx *open_engine(const char *root, const char *asset_root, const char *key
     int enhanced = bl >= 5 && build[bl - 1] == 'e';
     if (enhanced) build[bl - 1] = 0;
     snprintf(voiced, sizeof voiced, "%s/%s/voiced", root, build);
-    if (enhanced) snprintf(ldir, sizeof ldir, "%s/%s/%s", asset_root, build, lang);
-    else snprintf(ldir, sizeof ldir, "%s/%s/TTSResources/%s", root, build, lang);
+    if (enhanced) {
+        snprintf(ldir, sizeof ldir, "%s/%s/%s", asset_root, build, lang);
+        // iOS 10's enhanced voices are iOS 9's own files (format 7, the same posting): one download, in
+        // Downloads/ios9, said with either engine
+        if (!strcmp(build, "ios10") && access(ldir, R_OK) != 0) snprintf(ldir, sizeof ldir, "%s/ios9/%s", asset_root, lang);
+    } else {
+        snprintf(ldir, sizeof ldir, "%s/%s/TTSResources/%s", root, build, lang);
+    }
     snprintf(cdir, sizeof cdir, "%s/%s/TTSResources/common", root, build);
     snprintf(g_open_ldir, sizeof g_open_ldir, "%s", ldir);
     Vx *vx = vx_open(voiced, ldir, cdir, err, errlen);
