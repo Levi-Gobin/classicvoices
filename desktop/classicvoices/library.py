@@ -37,6 +37,7 @@ VERSIONS = [
     Version("ios6", "iOS 6", "ios", ["ios6"], "6.1.6"),
     Version("ios70", "iOS 7", "ios", ["ios70"], "7.0.6"),
     Version("ios7", "iOS 7.1", "ios", ["ios7"], "7.1.2"),
+    Version("ios8", "iOS 8", "ios", ["ios8"], "8.4.1"),
     Version("ios9", "iOS 9", "ios", ["ios9"], "9.3.5"),
     Version("ios10", "iOS 10", "ios", ["ios10"], "10.3.4"),
     Version("siri7", "iOS 7 Siri", "ios", ["ios7"], "7.1.2"),
@@ -47,7 +48,7 @@ VERSIONS = [
 VERSION = {v.id: v for v in VERSIONS}
 
 FIRMWARE_NAMES = {"ios3": "iPhone OS 3.1.3", "ios4": "iOS 4.3.5", "ios5": "iOS 5.1.1", "ios6": "iOS 6.1.6",
-                  "ios70": "iOS 7.0.6", "ios7": "iOS 7.1.2", "ios9": "iOS 9.3.5",
+                  "ios70": "iOS 7.0.6", "ios7": "iOS 7.1.2", "ios8": "iOS 8.4.1", "ios9": "iOS 9.3.5",
                   "ios10": "iOS 10.3.4"}
 
 
@@ -211,10 +212,10 @@ class Library:
         for key, v in have.items():
             build, rest = key.split("/", 1)
             name = v.name.split(" (")[0]
-            if build in ("ios3", "ios4", "ios5", "ios6", "ios70", "ios7", "ios9", "ios10"):
+            if build in ("ios3", "ios4", "ios5", "ios6", "ios70", "ios7", "ios8", "ios9", "ios10"):
                 compact_names[(build, rest)] = name
                 items.append(Item(key, VERSION[build], name, "compact", v.language, "builtin"))
-            elif build in ("ios5e", "ios6e", "ios70e", "ios9e", "ios10e"):
+            elif build in ("ios5e", "ios6e", "ios70e", "ios8e", "ios9e", "ios10e"):
                 b = build[:-1]
                 items.append(Item(key, VERSION[b], name, "enhanced", v.language, "installed",
                                   folder_size(os.path.join(dr, cv_voices.enhanced_folder(b), rest)), kind_of=(b, rest)))

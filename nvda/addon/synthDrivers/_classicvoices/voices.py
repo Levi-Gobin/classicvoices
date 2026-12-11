@@ -10,9 +10,10 @@ import re
 # 10.3.4 (also the Mavericks premium voices): their own voices are listed when
 # they were imported with them.
 IOS_BUILDS = (("ios3", "iOS 3"), ("ios4", "iOS 4"), ("ios5", "iOS 5"), ("ios6", "iOS 6"), ("ios70", "iOS 7"),
-              ("ios7", "iOS 7.1"), ("ios9", "iOS 9"), ("ios10", "iOS 10"))
+              ("ios7", "iOS 7.1"), ("ios8", "iOS 8"), ("ios9", "iOS 9"), ("ios10", "iOS 10"))
 # iOS 10's enhanced voices are iOS 9's downloads (the same files), spoken with iOS 10's engine
-ENHANCED_BUILDS = (("ios5", "iOS 5"), ("ios6", "iOS 6"), ("ios70", "iOS 7"), ("ios9", "iOS 9"), ("ios10", "iOS 10"))
+ENHANCED_BUILDS = (("ios5", "iOS 5"), ("ios6", "iOS 6"), ("ios70", "iOS 7"), ("ios8", "iOS 8"), ("ios9", "iOS 9"),
+                   ("ios10", "iOS 10"))
 
 
 def enhanced_folder(build):

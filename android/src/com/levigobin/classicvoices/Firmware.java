@@ -69,6 +69,9 @@ final class Firmware {
                 "https://secure-appldnld.apple.com/iOS7.1/031-4812.20140627.cq6y8/iPhone3,1_7.1.2_11D257_Restore.ipsw",
                 1204958925L, 150000000L, "The iOS 7.1 voices, read straight from Apple's server; also the engine for the"
                 + " iOS 7 Siri voices and the Mac OS X Mavericks compact voices."),
+        new Build("ios8", "12H321", "iPhone5,1", "iOS 8.4.1",
+                "https://secure-appldnld.apple.com/ios8.4.1/031-31186-20150812-751D243C-3C8F-11E5-8E4F-B51A3A53DB92/iPhone5,1_8.4.1_12H321_Restore.ipsw",
+                1657778104L, "The iOS 8 voices, and the engine for their enhanced versions."),
         new Build("ios9", "13G36", "iPhone5,1", "iOS 9.3.5",
                 "https://secure-appldnld.apple.com/iOS9.3.5/031-73092-20160825-6A2CE0C8-6711-11E6-8CBD-153834D2D062/iPhone5,1_9.3.5_13G36_Restore.ipsw",
                 1697397152L, "The iOS 9 voices, and the engine for their enhanced versions (also iOS 10's)."),

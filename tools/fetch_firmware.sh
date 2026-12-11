@@ -2,7 +2,7 @@
 # Download the iPhone firmware Classic Voices runs, from Apple's servers, and
 # copy out only the speech engine and voices into extracted/<build>/.
 #
-#   tools/fetch_firmware.sh [ios3 ios4 ios5 ios6 ios70 ios7 ios9 ios10]   (default: all)
+#   tools/fetch_firmware.sh [ios3 ios4 ios5 ios6 ios70 ios7 ios8 ios9 ios10]   (default: all)
 #
 # Each IPSW is fetched by tools/ipswtool.py (keys for the encrypted ones come
 # from The Apple Wiki), mounted read-only, copied from, and deleted again, so
@@ -25,6 +25,7 @@ spec() {
         ios6) echo "6.1.6 iPhone2,1" ;;
         ios70) echo "7.0.6 iPhone3,1" ;;
         ios7) echo "7.1.2 iPhone3,1" ;;
+        ios8) echo "8.4.1 iPhone5,1" ;;
         ios9) echo "9.3.5 iPhone5,1" ;;
         ios10) echo "10.3.4 iPhone5,1" ;;
         *) echo "unknown build $1" >&2; exit 2 ;;
@@ -81,7 +82,7 @@ mac_common() {
     done
 }
 
-builds=${*:-ios3 ios4 ios5 ios6 ios70 ios7 ios9 ios10}
+builds=${*:-ios3 ios4 ios5 ios6 ios70 ios7 ios8 ios9 ios10}
 for b in $builds; do fetch "$b"; done
 mac_common mac107 ios5:lid.dat ios6:synth_med_fxd_bet2f22.dat
 # either iOS 7 (7.0.6 and 7.1.2 have the same synth file; vxstream.c runs the

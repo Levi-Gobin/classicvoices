@@ -50,7 +50,7 @@ enum VoiceCatalog {
     static let builds = [("ios6", "iOS 6", "6.1.6"), ("ios5", "iOS 5", "5.1.1"),
                          ("ios4", "iOS 4", "4.3.5"), ("ios3", "iOS 3", "3.1.3"),
                          ("ios70", "iOS 7", "7.0.6"),  // iOS 7.0.6's own engine ("ios7" is 7.1.2's)
-                         ("ios7", "iOS 7.1", "7.1.2"), ("ios9", "iOS 9", "9.3.5"), ("ios10", "iOS 10", "10.3.4")]  // their voices, when imported
+                         ("ios7", "iOS 7.1", "7.1.2"), ("ios8", "iOS 8", "8.4.1"), ("ios9", "iOS 9", "9.3.5"), ("ios10", "iOS 10", "10.3.4")]  // their voices, when imported
 
     /// The Downloads folder a release's enhanced voices are in: iOS 10's are iOS 9's files (one download).
     static func enhancedFolder(_ build: String) -> String { build == "ios10" ? "ios9" : build }

@@ -22,6 +22,7 @@ FIRMWARE = {  # build key: (build, URL, size)
     "ios6": ("10B500", "https://secure-appldnld.apple.com/iOS6.1/091-3457.20140221.Btt3e/iPhone2,1_6.1.6_10B500_Restore.ipsw", 822970962),
     "ios70": ("11B651", "https://secure-appldnld.apple.com/iOS7/031-3020.20140221.8j5GW/iPhone3,1_7.0.6_11B651_Restore.ipsw", 1201645522),
     "ios7": ("11D257", "https://secure-appldnld.apple.com/iOS7.1/031-4812.20140627.cq6y8/iPhone3,1_7.1.2_11D257_Restore.ipsw", 1204958925),
+    "ios8": ("12H321", "https://secure-appldnld.apple.com/ios8.4.1/031-31186-20150812-751D243C-3C8F-11E5-8E4F-B51A3A53DB92/iPhone5,1_8.4.1_12H321_Restore.ipsw", 1657778104),
     "ios9": ("13G36", "https://secure-appldnld.apple.com/iOS9.3.5/031-73092-20160825-6A2CE0C8-6711-11E6-8CBD-153834D2D062/iPhone5,1_9.3.5_13G36_Restore.ipsw", 1697397152),
     "ios10": ("14G61", "https://updates.cdn-apple.com/2019/ios/091-25277-20190722-0C1B94DE-992C-11E9-A2EE-E2C9A77C2E40/iPhone_4.0_32bit_10.3.4_14G61_Restore.ipsw", 2000796302),
 }
@@ -30,6 +31,7 @@ PURPOSE = {
     "ios6": "the iOS 6 voices and their enhanced versions; also the Lion and Mountain Lion voices",
     "ios70": "the iOS 7 voices and their enhanced versions; also the Mavericks compact voices",
     "ios7": "the iOS 7.1 voices, read from Apple's server; also the iOS 7 Siri voices and the Mavericks compact voices",
+    "ios8": "the iOS 8 voices and their enhanced versions",
     "ios9": "the iOS 9 voices and their enhanced versions (also iOS 10's)",
     "ios10": "the iOS 10 voices; also the Mavericks premium voices",
 }

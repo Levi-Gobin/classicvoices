@@ -45,6 +45,7 @@ final class Library {
         new Version("ios6", "iOS 6", "6.1.6", false, "ios6"),
         new Version("ios70", "iOS 7", "7.0.6", false, "ios70"),
         new Version("ios7", "iOS 7.1", "7.1.2", false, "ios7"),
+        new Version("ios8", "iOS 8", "8.4.1", false, "ios8"),
         new Version("ios9", "iOS 9", "9.3.5", false, "ios9"),
         new Version("ios10", "iOS 10", "10.3.4", false, "ios10"),
         new Version("siri7", "iOS 7 Siri", "7.1.2", false, "ios7"),

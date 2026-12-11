@@ -30,6 +30,7 @@ SUPPORTED = {
     "10B500": ("ios6", "iPhone2,1", "iOS 6.1.6"),
     "11B651": ("ios70", "iPhone3,1", "iOS 7.0.6"),
     "11D257": ("ios7", "iPhone3,1", "iOS 7.1.2"),
+    "12H321": ("ios8", "iPhone5,1", "iOS 8.4.1"),
     "13G36": ("ios9", "iPhone5,1", "iOS 9.3.5"),
     "14G61": ("ios10", "iPhone5,1", "iOS 10.3.4"),
 }
