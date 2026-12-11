@@ -59,13 +59,14 @@ final class Downloads {
         String id() { return kind + ":" + build + ":" + name; }
     }
 
-    private static JSONArray enhanced, mac, siri;
+    private static JSONArray enhanced, mac, siri, combined;
 
     private static synchronized void load(Context c) throws IOException {
         if (enhanced != null) return;
         try {
             enhanced = new JSONArray(asset(c, "EnhancedCatalog.json"));
             mac = new JSONObject(asset(c, "MacVoiceCatalog.json")).getJSONArray("voices");
+            combined = new JSONObject(asset(c, "CombinedVoiceCatalog.json")).getJSONArray("voices");
             siri = new JSONObject(asset(c, "SiriVoiceCatalog.json")).getJSONArray("voices");
         } catch (JSONException e) {
             throw new IOException("bad catalogue: " + e.getMessage());
@@ -145,6 +146,18 @@ final class Downloads {
                 // firmware here but not the common files: an import assembles them
                 String common = era.startsWith("mac101") ? "mac109" : era;
                 if (it.needs.isEmpty() && !new File(voices, common + "/common").isDirectory()) continue;
+                out.add(it);
+            }
+            // iOS 10's own Mac-style voices: the Siri voices' kind of zip, into Downloads/ios10m/<Name>
+            for (int i = 0; i < combined.length(); i++) {
+                JSONObject v = combined.getJSONObject(i);
+                String locale = v.getString("locale"), name = v.getString("name");
+                if (!Languages.isWanted(locale, wanted)) continue;
+                if (new File(dl, "ios10m/" + name + "/broker.hdr").isFile()) continue;
+                Item it = new Item("siri", name + " (iOS 10, " + locale + ")", "ios10m", name, locale, https(v.getString("url")),
+                        v.getLong("size"), v.optString("sha1", null));
+                if (!Data.hasEngine(c, "ios10")) it.needs.add("ios10");
+                if (it.needs.isEmpty() && !new File(voices, "mac109/common").isDirectory()) it.needs.add(Library.suggested(Library.IOS7));
                 out.add(it);
             }
             // the compacts each Mac OS X release installed with the system: one download per release

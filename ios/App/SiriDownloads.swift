@@ -33,7 +33,21 @@ final class SiriDownloads {
     static let catalog: [Voice] = {
         guard let url = Bundle.main.url(forResource: "SiriVoiceCatalog", withExtension: "json"),
               let data = try? Data(contentsOf: url) else { return [] }
-        return (try? JSONDecoder().decode(File.self, from: data))?.voices ?? []
+        return ((try? JSONDecoder().decode(File.self, from: data))?.voices ?? []) + combined
+    }()
+
+    /// iOS 10's own Mac-style voices (CombinedVoiceCatalog.json, tools/mac_eras.py): the same kind of zip, into
+    /// <store>/ios10m/<Name>/ (its compact and premium files in one folder, as iOS 10 kept them).
+    private static let combined: [Voice] = {
+        struct Own: Codable { let name, locale, gender, url, sha1: String; let size, unarchivedSize: Int }
+        struct OwnFile: Codable { let voices: [Own] }
+        guard let url = Bundle.main.url(forResource: "CombinedVoiceCatalog", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let file = try? JSONDecoder().decode(OwnFile.self, from: data) else { return [] }
+        return file.voices.map {
+            Voice(name: $0.name, locale: $0.locale, gender: $0.gender, footprint: "premium", url: $0.url, size: $0.size,
+                  unarchivedSize: $0.unarchivedSize, sha1: $0.sha1, release: "ios10m")
+        }
     }()
 
     var progress: [String: Double] = [:]   // voice id -> 0...1, in whole percents

@@ -192,7 +192,16 @@ final class VoiceLibrary {
                 add(VoiceItem(id: id, version: version, language: v.locale, name: v.name, kind: .premium, macPackage: v))
             }
         }
-        for v in SiriDownloads.catalog {
+        for v in SiriDownloads.catalog where v.releaseKey == "ios10m" {  // iOS 10's own Mac-style voices
+            guard let version = VoiceVersion.of(build: "ios10m") else { continue }
+            if var item = byID[v.identifier] {
+                item.siriVoice = v
+                byID[v.identifier] = item
+            } else {
+                add(VoiceItem(id: v.identifier, version: version, language: v.locale, name: v.name, kind: .premium, siriVoice: v))
+            }
+        }
+        for v in SiriDownloads.catalog where v.releaseKey != "ios10m" {
             // a recording is listed under its release and under each later one that kept it (one download)
             for release in ["siri7", "siri8", "siri10"] where release == v.releaseKey
                 || (["siri7", "siri8", "siri10"].firstIndex(of: release)! > ["siri7", "siri8", "siri10"].firstIndex(of: v.releaseKey)!

@@ -145,8 +145,9 @@ final class Library {
                         "enhanced", d.name, false, false, d.size, d));
             } else if (d.kind.equals("siri")) {
                 boolean compact = d.name.endsWith("Compact");
-                out.add(new Item(d.build + "/" + d.name, version(d.build), compact ? d.name.substring(0, d.name.length() - 7) : d.name,
-                        compact ? "compact" : "enhanced", d.locale, false, false, d.size, d));
+                boolean own10 = d.build.equals("ios10m");  // iOS 10's own Mac-style voices, listed with iOS 10
+                out.add(new Item(d.build + "/" + d.name, version(own10 ? "ios10" : d.build), compact ? d.name.substring(0, d.name.length() - 7) : d.name,
+                        compact ? "compact" : own10 ? "premium" : "enhanced", d.locale, false, false, d.size, d));
             } else if (d.kind.equals("compacts")) {  // one download brings all of them
                 Map<String, String> locales;
                 try {
