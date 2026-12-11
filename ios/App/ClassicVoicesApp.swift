@@ -669,14 +669,18 @@ final class DirectPlayer: ObservableObject {
         let parts = key.split(separator: "/", maxSplits: 1).map(String.init)
         guard parts.count == 2 else { return true }
         var build = parts[0]
+        // Yosemite to Sierra and iOS 10's Mac-style voices ("ios10m"): the download of the release that brought
+        // the recording (vxs_mac_source)
+        let later = build.hasPrefix("mac101") || build == "ios10m"
+        if later { build = vxs_mac_source(key).map { String(cString: $0) } ?? build }
         if build.hasPrefix("ios") && build.hasSuffix("e") {
             build.removeLast()
-        } else if !build.hasPrefix("mac") && !build.hasPrefix("siri") {
+        } else if !build.hasPrefix("mac") && !build.hasPrefix("siri") && !later {
             return true  // built in (and MacinTalk, which has its own paths)
         }
         let fm = FileManager.default
         if build.hasPrefix("mac"), let root = VoiceCatalog.root,
-           fm.fileExists(atPath: root.appendingPathComponent(key).path) { return true }
+           fm.fileExists(atPath: root.appendingPathComponent(build).appendingPathComponent(parts[1]).path) { return true }
         guard let base = VoiceCatalog.enhancedRoot else { return false }
         let folder = build.hasPrefix("siri") ? VoiceCatalog.siriFolder(build, parts[1]) : build
         return fm.fileExists(atPath: base.appendingPathComponent(folder).appendingPathComponent(parts[1]).path)

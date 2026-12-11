@@ -36,12 +36,20 @@ enum Diagnostics {
 
         // Each engine, run here in the app as Try It does.
         if let root = VoiceCatalog.root {
-            for key in ["ios3/en-US", "ios4/en-US", "ios5/en-US", "ios6/en-US", "ios70/en-US"] {
+            for key in ["ios3/en-US", "ios4/en-US", "ios5/en-US", "ios6/en-US", "ios70/en-US", "ios7/en-US", "ios8/en-US", "ios9/en-US", "ios10/en-US"] {
                 var open = 0.0, first = 0.0, total = 0.0, audio = 0.0
-                let rc = vxs_benchmark(root.path, VoiceCatalog.enhancedRoot?.path, key, "Settings. Button.", 100,
-                                       &open, &first, &total, &audio)
-                out.append(rc == 0 ? String(format: "Engine %@: speaks, %.0f ms of audio in %.0f ms", key, audio, total)
-                                   : "Engine \(key): FAILED (\(rc))")
+                // on a 16 MB stack, as the app speaks: Swift's shared threads have too little for the engines
+                // (iOS 3's recursion ran off the end: a crash on opening Diagnostics)
+                let enhanced = VoiceCatalog.enhancedRoot?.path
+                let rc = Self.onBigStack { () -> (Int32, Double, Double, Double, Double) in
+                    var o = 0.0, f = 0.0, t = 0.0, a = 0.0
+                    let r = vxs_benchmark(root.path, enhanced, key, "Settings. Button.", 100, &o, &f, &t, &a)
+                    return (r, o, f, t, a)
+                }
+                open = rc.1; first = rc.2; total = rc.3; audio = rc.4
+                let code = rc.0
+                out.append(code == 0 ? String(format: "Engine %@: speaks, %.0f ms of audio in %.0f ms", key, audio, total)
+                                     : "Engine \(key): FAILED (\(code))")
             }
         } else {
             out.append("Bundled voices: NOT FOUND")
@@ -113,4 +121,26 @@ struct DiagnosticsView: View {
             AccessibilityNotification.Announcement("Report ready").post()
         }
     }
+}
+
+
+extension Diagnostics {
+    /// Runs work on a thread with a 16 MB stack and waits for it.
+    static func onBigStack<T>(_ work: @escaping () -> T) -> T {
+        let box = BigStackBox(work)
+        let done = DispatchSemaphore(value: 0)
+        let thread = Thread { box.run(); done.signal() }
+        thread.stackSize = 16 << 20
+        thread.start()
+        done.wait()
+        return box.value!
+    }
+}
+
+/// onBigStack's work and result, handed between threads.
+private final class BigStackBox<T>: @unchecked Sendable {
+    var value: T?
+    let work: () -> T
+    init(_ work: @escaping () -> T) { self.work = work }
+    func run() { value = work() }
 }
