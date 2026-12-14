@@ -1373,6 +1373,25 @@ char *vx_phoneme_text(const char *voices_root, const char *asset_root, const cha
     return o;
 }
 
+int vx_voice_tones(const char *voices_root, const char *asset_root, const char *voice_key, char names[][4], int max) {
+    char dir[2048];
+    if (!voice_key || (voice_key[0] == 'm' && voice_key[1] == 't')) return 0;
+    voice_dir(voices_root, asset_root, voice_key, dir, sizeof dir);
+    const Inventory *inv = inventory(dir);
+    int n = 0;
+    for (int i = 0; inv && i < inv->ntone && n < max; i++) memcpy(names[n++], inv->tone[i], 4);
+    return n;
+}
+
+int vx_tone_symbol(const char *voices_root, const char *asset_root, const char *voice_key, const char *sym,
+                   const char *name, char out[16]) {
+    char dir[2048];
+    if (!voice_key || (voice_key[0] == 'm' && voice_key[1] == 't')) return 0;
+    voice_dir(voices_root, asset_root, voice_key, dir, sizeof dir);
+    const Inventory *inv = inventory(dir);
+    return inv && is_tone_name(inv, name) && toned_symbol(inv, sym, name, out);
+}
+
 // --- X-SAMPA (the community dictionaries' phonetic spans, ports/host/cv_dict.h and ios/Shared/CommunityDictionary.swift)
 
 typedef struct { const char *x, *ipa; } XS;

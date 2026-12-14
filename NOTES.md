@@ -2911,3 +2911,44 @@ there, and 0.4.0's still load (ABI 1), so an update kept the old, slower code
   the words, so spelled_lhp spells the small letter too and starts a new word where its sounds begin, each word
   stressed: 'k@.p$.r6l%) 'e&I (iOS 5 and 6; A-Z).
 - spliced_word's English long u (a u in a spliced ending written u:) is off for iOS 3-5 as well.
+- Tones (Nico, 2026-12-14): X-SAMPA takes a syllable's tone as Chao's numbers after `_` (`ma_214`, `man_55`;
+  `_1`-`_5` are unused in X-SAMPA, `_0` is voiceless) and as X-SAMPA's tone letters `_T _H _M _L _B` (+ `_R` `_F`);
+  Convert to Phonemes and the rules screen write numbers. Each voice's tones come from its data: a STMC/STMF table
+  whose names are all 1-5 digits (Mandarin 11 214 35 51 55 with descriptions "tone:falling-rising"...; Cantonese
+  13 21 22 33 35 55; Thai 1-5; Swedish and Norwegian 1 2 = word accents 1/2, e.g. A:2), else (iOS 3) the numbers
+  on at least three symbols. Thai's are not pitches; checked against Thai words' audio (กา ก่า ก้า ก๊า ก๋า):
+  1 rising, 2 low, 3 mid, 4 high, 5 falling (vxphonemes.c kToneNames: 14 21 33 45 51). (The Thai data's own tone
+  descriptions are Mandarin's, wrong for Thai.) A tone the voice lacks maps to the nearest by start/turn/end,
+  with going the same way (rise/fall by 2+) first. The tone is written into the syllable's vowel: before its &
+  (a55&I, Cantonese a21&i, iOS 7 Kanya i:1&a), else its % ($55%r), else at its end (Thai's a:1, i:&a1) - the
+  first form the voice's symbol table has; Cantonese's (iOS 5/6) and iOS 7 Kanya's tables have no toned symbols
+  but the voices take them. Verified exact audio against text: 妈 麻 马 骂 买, 買, เมีย. Pitch measurement of
+  the tones was tried and dropped (a short syllable's F0 read Mandarin 35 as falling). Insert Phoneme offers
+  _55 _35 _214 _51 _11 _33 _21 _13 _22 _45 _14 after the language's list; a tone alone is said on ma and only
+  when the voice has exactly that pitch, so each voice lists its own.
+- Apple's iOS 10 phonemeMap-<locale>.json read backwards agree with symbol_ipa except where our dictionaries
+  follow other conventions (English ɹ/ɝ vs Apple's ɻ/ɜ, German/French ʁ vs ʀ, Korean tense ͈ vs ʼ), so they
+  don't replace it. Filled from them: devoicing %> (Japanese u-%> i%>, X-SAMPA _0; です is de'su-%>), %r
+  (Mandarin's $%r), grouped marks (k%"w{").
+- The voice's own stress, syllables and tones (voice_marks, Nico 2026-12-14): the phoneme reports carry none,
+  but a word said as phonemes is byte-identical to the word said as text exactly when they're the voice's
+  (mayúscula ma.'Jus.ku.la on Monica iOS 3-10, iOS 3's ma.'Ju.sku.la; banana b$.'n@.n$; 谢谢 c~jE51.c~jE).
+  Holds at rate 400 too, so probes run there. Search: each word's stress first set to the nearest (tried once
+  each with the starting syllables); then, word by word, its stresses from nearest to farthest and none last
+  (none can come nearer than the right one while the syllables are wrong), each followed by syllable starts and
+  tones by coordinate descent, guided by a distance (phoneme lengths + pitch at 1/4, 1/2, 3/4). Each arrangement
+  is said once (remembered by its text). Symbols the engine reports but reads back differently (English t{ - it
+  aspirates by itself; Mandarin U+) are written without the last mark when that brings them back. Cost: a probe
+  is ~130 ms on the M4 host (synthesis ~3/4, pitch ~1/4); tries: banana 2, activities 3, mayúscula 7,
+  arquitectura 4, 谢谢 9, "ese mayúscula" 14 (was 19-48 before the ranking and memo). Only exact matches are
+  used: spelled letters among words (budget 16, once per character per engine: "ese mayúscula", French S
+  majuscule 'Es_ma.Zys.'kyl, w du.bl$.'ve), Convert to Phonemes (240: {k."tI.v@.tiz, pr@.nVn.si."eI.S@n).
+  Not splices: syllable breaks inside a spliced word's pieces (Spanish ras.kal) were tried and dropped, a stall
+  on every new word in speech for dots. Mandarin words of 2+ syllables, German Großbuchstabe and Spanish "uve
+  doble" don't match exactly (the nearest has the right tones for 中国 and สวัสดี but not 北京), so they get no
+  marks / the old ones.
+- A side of a cut the voice spells when said alone is told by the engine, not by ASCII vowel letters (Czech krk
+  is a word): read plainly, it has as many vowels as its tn=spell reading (a vowel per letter's name), where a
+  word has fewer. Not equality: German reads "pr" p e: ? ER (spelled p e: ER), "ss" E s t s E t. A lone letter always reads as its name, so the
+  engine can't tell a vowel letter's from a consonant's (British "r" is just A, which matched rock's vowel and
+  took it): a one-letter side keeps the old rule (a vowel letter or any non-ASCII letter).

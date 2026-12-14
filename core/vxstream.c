@@ -1013,6 +1013,23 @@ static void collect_phoneme_64(void *ctx, uint32_t code, uint32_t sample) {
 }
 
 static char *spliced_word(EngineSlot *e, const char *start, size_t len, const char *rest);
+// A word's marks: where each of its syllables starts (the symbol), which is stressed, each one's tone.
+typedef struct Marks {
+    int n;                  // symbols
+    char sym[96][16];
+    unsigned char word[96]; // a word starts at this symbol
+    int nn;                 // syllables, by their vowels
+    int nuc[48], start[48], lo[48];
+    int stress[48];         // 1 on the stressed syllable of its word
+    int merged[48];         // a vowel right after another taken into its syllable (a diphthong's second part)
+    int tone[48];           // index into the voice's tones, -1 none
+    char tones[12][4];
+    int ntone;
+    int nodots;             // the voice reads a syllable mark aloud (dots_said_aloud): none written
+} Marks;
+static int voice_marks(VxStream *s, EngineSlot *e, Vx *vx, const char *target, const char *syms, int budget, Marks *mp,
+                       char *out, size_t cap);
+static const char *marks_before(const Marks *m, int i);
 
 // Whether this voice reads a syllable mark in phonetic input as punctuation: some Mac OS X voices do (Diego, Monica,
 // Javier and Paulina say "punto", Anna and Yannick "Punkt", Ellen and Xander "punt"; Alexandros, Melina and Milena
@@ -1119,9 +1136,15 @@ static const char *spelled_lhp(VxStream *s, Vx *vx, const char *ch, size_t len) 
         if (o >= sizeof lhp - 1) ok = 0;
     }
     snprintf(e->spelled[e->nspelled].ch, sizeof e->spelled[0].ch, "%.*s", (int)len, ch);
-    // each word its own, stressed ("capital A" as one word had one stress, on "cap"; Nico)
+    // each word its own ("capital A" as one word had one stress, on "cap"; Nico), with the stress, syllables and
+    // tones the voice gives it (voice_marks: "ese mayúscula" is 'e.se_ma.'Jus.ku.la; Nico)
     char *joined = NULL;
     if (ok && said) {
+        char marked[640];
+        snprintf(text, sizeof text, "\x1b\\tn=spell\\%.*s", (int)len, ch);
+        if (voice_marks(s, e, vx, text, lhp + 1, 16, NULL, marked, sizeof marked) == 1) joined = strdup(marked);
+    }
+    if (!joined && ok && said) {
         joined = calloc(1, 640);
         for (char *w = lhp + 1, *next; w && joined; w = next) {  // the symbols after the stress mark
             next = strchr(w, '\t');
@@ -1191,14 +1214,36 @@ static int sym_same(const char *a, const char *b) {
     return la == lb && !memcmp(a, b, la);
 }
 
-// Letters a voice would say as a word: a vowel among them (else it spells them, "sk" as "ess kay"; beyond ASCII,
-// taken as so).
-static int sayable(const char *t, size_t n) {
-    for (size_t i = 0; i < n; i++) {
-        unsigned char c = (unsigned char)t[i];
-        if (c >= 0x80 || strchr("aeiouyAEIOUY", c)) return 1;
-    }
-    return 0;
+static int vowel_count(const char *syms) {
+    char buf[512], *t[64];
+    snprintf(buf, sizeof buf, "%s", syms);
+    int n = split_syms(buf, t, 64), v = 0;
+    for (int i = 0; i < n; i++) v += lhp_vowel(t[i]) != 0;
+    return v;
+}
+
+// Whether the voice says these letters alone as a word, not letter by letter ("sk" as "ess kay"; Czech's krk is a
+// word): their phonemes said plainly aren't those of spelling them. 1 if it can't be told. A lone letter is always
+// said as its name, so that can't tell a vowel's from a consonant's (British "r" is just A): one is a vowel letter
+// or any non-ASCII one, as before.
+static int sayable(EngineSlot *e, Vx *vx, const char *t, size_t n, const char *plain) {
+    char text[80], spelled[512];
+    int ns = 0;
+    unsigned char c0 = (unsigned char)t[0];
+    if (n == 1 || (c0 >= 0xC0 && n <= (c0 >= 0xF0 ? 4u : c0 >= 0xE0 ? 3u : 2u)))
+        return c0 >= 0x80 || strchr("aeiouyAEIOUY", c0) != NULL;
+    if (n + 16 > sizeof text) return 1;
+    // spelled in lowercase: a capital's name has "capital" too ("C majuscule")
+    size_t o = (size_t)snprintf(text, sizeof text, "\x1b\\tn=spell\\");
+    for (size_t i = 0; i < n; i++) text[o++] = t[i] >= 'A' && t[i] <= 'Z' ? t[i] + 32 : t[i];
+    text[o] = 0;
+    if (!plain_phonemes(e, vx, text, spelled, sizeof spelled, &ns)) return 1;
+    // read plainly, a run the voice spells has a vowel for each letter's name, as spelling it does (German reads
+    // "pr" p e: ? ER, spelled p e: ER; "ss" E s t s E t); read as a word, fewer ("evious" 3, spelled 6)
+    int vp = vowel_count(plain), vs = vowel_count(spelled);
+    if (getenv("CV_SPLICEDEBUG")) fprintf(stderr, "sayable %.*s: [%s] %d, spelled [%s] %d\n", (int)n, t, plain, vp,
+                                          spelled, vs);
+    return vp < vs;
 }
 
 // How well two runs of L&H+ symbols line up, in order: 2 for each the same, 1 for a vowel against a vowel (a
@@ -1230,10 +1275,10 @@ static int cut_phonemes(EngineSlot *e, Vx *vx, const char *word, size_t cut, cha
     int na = 0, nb = 0;
     snprintf(head, sizeof head, "%.*s", (int)cut, word);
     int oka = plain_phonemes(e, vx, head, a, sizeof a, &na), okb = plain_phonemes(e, vx, word + cut, b, sizeof b, &nb);
+    // a side the voice spells when it's said alone ("r" as "ar") is no help, unless both are
+    int say_a = !oka || sayable(e, vx, word, cut, a), say_b = !okb || sayable(e, vx, word + cut, wl - cut, b);
     na = oka && na ? split_syms(a, ta, 64) : 0;
     nb = okb && nb ? split_syms(b, tb, 64) : 0;
-    // a side with no vowel letters is spelled when said alone ("r" as "ar"): no help, unless both are
-    int say_a = sayable(word, cut), say_b = sayable(word + cut, wl - cut);
     if (say_a != say_b) { if (!say_a) na = 0; else nb = 0; }
     if (!na && !nb) return -1;
     int best = -1, best_score = -1, best_share = -1, best_empty = 0, best_off = 0;
@@ -1399,6 +1444,367 @@ static char *spliced_word(EngineSlot *e, const char *start, size_t len, const ch
     out[o] = 0;
     for (int i = 0; i < n; i++) free(tok[i]);
     return out;
+}
+
+// ---------------------------------------------------------------- the voice's own stress, syllables and tones
+
+// Vocalizer reports each phoneme it says, but not its stress, syllables or tone; its audio has them. A word said as
+// phonemes sounds exactly as the word said as text when, and only when, they're the voice's own (iOS 6 Monica:
+// mayúscula is ma.'Jus.ku.la, every other stress or syllable break sounds different; Samantha's banana b$.'n@.n$;
+// Ting-Ting's 妈 ma55). So they're found by trying them until the two sound the same, nearer ones first: the
+// phonemes' lengths and pitch tell which tries come closer. Said at the top rate, as plain_phonemes does (the same
+// holds there). CV_MARKSDEBUG=1 prints each search, 2 each try.
+
+typedef struct {
+    uint64_t hash;
+    int16_t *pcm;
+    size_t frames, cap;
+    int n;                 // phonemes, silences left out
+    uint32_t code[96], at[96], end[96];
+    float f0[96][3];       // pitch (Hz) at a quarter, half and three quarters of each; 0 unvoiced
+} Probe;
+
+static int probe_pcm(void *ctx, const int16_t *x, size_t n) {
+    Probe *p = ctx;
+    for (size_t i = 0; i < n; i++) p->hash = (p->hash ^ (uint16_t)x[i]) * 1099511628211ULL;
+    if (p->frames + n > p->cap) {
+        size_t c = (p->frames + n) * 2;
+        int16_t *q = realloc(p->pcm, c * sizeof *q);
+        if (!q) return 1;
+        p->pcm = q;
+        p->cap = c;
+    }
+    memcpy(p->pcm + p->frames, x, n * sizeof *x);
+    p->frames += n;
+    return 0;
+}
+
+typedef struct { uint32_t code[96], at[96]; int n; } ProbeMarks;
+static void probe_phoneme(void *ctx, uint32_t code, uint32_t sample) {
+    ProbeMarks *m = ctx;
+    if (m->n < 96) { m->code[m->n] = code; m->at[m->n++] = sample; }
+}
+
+// The pitch around sample `at` (Hz), 0 where it's unvoiced: the lag of the best normalised autocorrelation over
+// 75-400 Hz, the shortest one nearly as good (not an octave down).
+static float probe_pitch(const Probe *p, size_t at) {
+    enum { WIN = 360, LO = 55, HI = 294 };
+    if (p->frames < WIN + HI + 2) return 0;
+    size_t s = at > WIN / 2 ? at - WIN / 2 : 0;
+    if (s + WIN + HI > p->frames) s = p->frames - WIN - HI;
+    const int16_t *x = p->pcm + s;
+    double e0 = 0, r[HI + 1];
+    for (int i = 0; i < WIN; i++) e0 += (double)x[i] * x[i];
+    if (e0 < WIN * 200.0 * 200.0) return 0;
+    double best = 0;
+    for (int lag = LO; lag <= HI; lag++) {
+        double c = 0, e1 = 0;
+        for (int i = 0; i < WIN; i++) { c += (double)x[i] * x[i + lag]; e1 += (double)x[i + lag] * x[i + lag]; }
+        r[lag] = c / sqrt(e0 * e1 + 1);
+        if (r[lag] > best) best = r[lag];
+    }
+    if (best < 0.6) return 0;
+    for (int lag = LO + 1; lag < HI; lag++)
+        if (r[lag] >= best * 0.9 && r[lag] >= r[lag - 1] && r[lag] >= r[lag + 1]) return 22050.0f / (float)lag;
+    return 0;
+}
+
+// Says text (engine text) at the top rate into p; 0 if the engine refused it.
+static int probe(EngineSlot *e, Vx *vx, const char *text, Probe *p) {
+    size_t tl = strlen(text) + 16;
+    char *t = malloc(tl);
+    if (!t) return 0;
+    snprintf(t, tl, "\x1b\\rate=400\\%s", text);
+    ProbeMarks m = {{0}, {0}, 0};
+    p->hash = 1469598103934665603ULL;
+    p->frames = 0;
+    p->n = 0;
+    vx_set_phoneme_callback(vx, probe_phoneme, &m);
+    int rc = vx_speak_utf8(vx, t, probe_pcm, p);
+    vx_set_phoneme_callback(vx, NULL, NULL);
+    free(t);
+    if (rc || !p->frames || m.n >= 96) return 0;
+    for (int i = 0; i < m.n; i++) {
+        const char *y = e->sym[m.code[i] & 255];
+        if (y && (!strcmp(y, "#") || !strcmp(y, "_"))) continue;
+        p->code[p->n] = m.code[i] & 255;
+        p->at[p->n] = m.at[i];
+        p->end[p->n] = i + 1 < m.n ? m.at[i + 1] : (uint32_t)p->frames;
+        if (p->end[p->n] < p->at[p->n]) p->end[p->n] = p->at[p->n];
+        for (int q = 0; q < 3; q++)
+            p->f0[p->n][q] = probe_pitch(p, p->at[p->n] + (size_t)(p->end[p->n] - p->at[p->n]) * (size_t)(q + 1) / 4);
+        p->n++;
+    }
+    return 1;
+}
+
+// How far apart two probes sound: their phonemes' lengths and pitch (a semitone's difference counts as much as
+// a quarter longer), and each that isn't the same. A different number of them: far.
+static double probe_distance(const Probe *a, const Probe *b) {
+    if (a->n != b->n) return 1e9;
+    double d = fabs(log((a->frames + 1.0) / (b->frames + 1.0)));
+    for (int i = 0; i < a->n; i++) {
+        if (a->code[i] != b->code[i]) d += 1;
+        d += fabs(log((a->end[i] - a->at[i] + 20.0) / (b->end[i] - b->at[i] + 20.0)));
+        for (int q = 0; q < 3; q++) {
+            float fa = a->f0[i][q], fb = b->f0[i][q];
+            if (fa > 0 && fb > 0) d += fabs(log(fa / fb)) * 4;
+            else if ((fa > 0) != (fb > 0)) d += 0.1;
+        }
+    }
+    return d;
+}
+
+
+// As L&H+: words apart by _, syllables by ., ' before the stressed one, tones written in.
+static void marks_text(const Marks *m, VxStream *s, const char *key, char *out, size_t cap) {
+    size_t o = 0;
+    int k = 0;
+    out[0] = 0;
+    for (int i = 0; i < m->n && o + 24 < cap; i++) {
+        if (m->word[i] && i) out[o++] = '_';
+        while (k < m->nn && m->nuc[k] < i) k++;
+        for (int j = 0; j < m->nn; j++)
+            if (m->start[j] == i && !m->merged[j]) {
+                if (!m->word[i] && !m->nodots) out[o++] = '.';
+                if (m->stress[j]) out[o++] = '\'';
+            }
+        const char *y = m->sym[i];
+        char toned[16];
+        for (int j = 0; j < m->nn; j++)
+            if (m->nuc[j] == i && m->tone[j] >= 0 && !m->merged[j] &&
+                vx_tone_symbol(s->root, s->asset_root, key, y, m->tones[m->tone[j]], toned)) y = toned;
+        o += (size_t)snprintf(out + o, cap - o, "%s", y);
+    }
+    out[o < cap ? o : cap - 1] = 0;
+}
+
+// The X-SAMPA marks before symbol i: . where a syllable starts within a word, " where the stressed one does.
+static const char *marks_before(const Marks *m, int i) {
+    for (int j = 0; j < m->nn; j++)
+        if (m->start[j] == i && !m->merged[j]) return m->word[i] ? (m->stress[j] ? "\"" : "") : m->stress[j] ? ".\"" : ".";
+    return "";
+}
+
+// The marks for these symbols (space-separated, a tab before each word but the first) that sound as `target`
+// (engine text) does, as L&H+ into out ("'e.se_ma.'Jus.ku.la") and into *mp (may be NULL), trying at most about
+// `budget` of them: 1 if they sound exactly the same, 0 if none did (out is then the nearest found: tones in words of
+// several syllables can be wrong there, Mandarin's 北京), -1 if they can't be tried. First tries: the syllable whose
+// vowel the voice holds longest stressed in each word, a syllable starting with the longest onset (lhp_onset), no
+// tones.
+static int voice_marks(VxStream *s, EngineSlot *e, Vx *vx, const char *target, const char *syms, int budget, Marks *mp,
+                       char *out, size_t cap) {
+    Marks m;
+    memset(&m, 0, sizeof m);
+    out[0] = 0;
+    int first = 1;
+    for (const char *p = syms; *p && m.n < 96;) {
+        if (*p == '\t') { first = 1; p++; continue; }
+        if (*p == ' ') { p++; continue; }
+        size_t l = strcspn(p, " \t");
+        if (l >= sizeof m.sym[0]) return -1;
+        memcpy(m.sym[m.n], p, l);
+        m.sym[m.n][l] = 0;
+        m.word[m.n++] = (unsigned char)first;
+        first = 0;
+        p += l;
+    }
+    if (!m.n) return -1;
+    m.ntone = vx_voice_tones(s->root, s->asset_root, e->key, m.tones, 12);
+    m.nodots = dots_said_aloud(e, vx);
+    // iOS 3 and 4 take phonemes between ESC/+ (iOS 4 reads ESC\toi=lhp\ input out as text)
+    int old = !strncmp(e->key, "ios3/", 5) || !strncmp(e->key, "ios4/", 5);
+    // syllables: each vowel (a word without one: its last sound, Mandarin's ʐ̩)
+    for (int ws = 0; ws < m.n;) {
+        int we = ws + 1;
+        while (we < m.n && !m.word[we]) we++;
+        int any = 0;
+        for (int i = ws; i < we && m.nn < 48; i++)
+            if (lhp_vowel(m.sym[i])) {
+                m.nuc[m.nn] = i;
+                // a syllable after another starts after its vowel, at the longest onset a word can start with
+                if (any) {
+                    int prev = m.nuc[m.nn - 1], k = i - prev - 1, onset = k;
+                    char *c[16];
+                    for (int j = 0; j < k && j < 16; j++) c[j] = m.sym[prev + 1 + j];
+                    if (k <= 16) while (onset > 0 && lhp_onset(c + onset - 1, k - onset + 1)) onset--;
+                    m.lo[m.nn] = prev + 1;
+                    m.start[m.nn] = prev + 1 + onset;
+                } else m.lo[m.nn] = m.start[m.nn] = ws;
+                m.stress[m.nn] = !any;
+                m.tone[m.nn++] = -1;
+                any = 1;
+            }
+        if (!any && m.nn < 48) {
+            m.nuc[m.nn] = we - 1;
+            m.lo[m.nn] = m.start[m.nn] = ws;
+            m.stress[m.nn] = 1;
+            m.tone[m.nn++] = -1;
+        }
+        ws = we;
+    }
+    Probe want = {0}, got = {0};
+    char *text = malloc(cap + 32);
+    int result = -1, tries = 0;
+    double best = 1e18;
+    if (!text || !probe(e, vx, target, &want)) goto done;
+    // each one said is remembered: the search comes back to some
+    enum { MEMO = 256 };
+    uint64_t memo_h[MEMO];
+    double memo_d[MEMO];
+    int nmemo = 0, seen;
+#define TRY() do { \
+        marks_text(&m, s, e->key, out, cap); \
+        uint64_t h_ = 1469598103934665603ULL; \
+        for (const char *q_ = out; *q_; q_++) h_ = (h_ ^ (unsigned char)*q_) * 1099511628211ULL; \
+        seen = 0; \
+        for (int i_ = 0; i_ < nmemo && !seen; i_++) if (memo_h[i_] == h_) { d = memo_d[i_]; seen = 1; } \
+        if (seen) break; \
+        snprintf(text, cap + 32, old ? "\x1b/+%s\x1b/+" : "\x1b\\toi=lhp\\%s\x1b\\toi=orth\\", out); \
+        tries++; \
+        if (!probe(e, vx, text, &got)) d = 1e12; \
+        else if (got.hash == want.hash && got.frames == want.frames) { result = 1; goto done; } \
+        else d = probe_distance(&want, &got); \
+        if (getenv("CV_MARKSDEBUG") && atoi(getenv("CV_MARKSDEBUG")) > 1) { \
+            fprintf(stderr, "  %.3f %s [", d, out); \
+            for (int q_ = 0; q_ < got.n; q_++) fprintf(stderr, "%s ", e->sym[got.code[q_]] ? e->sym[got.code[q_]] : "?"); \
+            fprintf(stderr, "] want ["); \
+            for (int q_ = 0; q_ < want.n; q_++) fprintf(stderr, "%s ", e->sym[want.code[q_]] ? e->sym[want.code[q_]] : "?"); \
+            fprintf(stderr, "]\n"); \
+        } \
+        if (nmemo < MEMO) { memo_h[nmemo] = h_; memo_d[nmemo++] = d; } \
+    } while (0)
+    double d;
+    TRY();
+    // A sound the voice names one way in its report but takes back as another (English's aspirated t{, which it
+    // aspirates itself where a stressed syllable starts: written, it's a plain t; Mandarin's U+): written without
+    // its last mark, when that brings it back as reported
+    if (got.n == want.n) {
+        char was[96][16];
+        int miss = 0, fixed = 0;
+        memcpy(was, m.sym, sizeof was);
+        for (int i = 0; i < m.n && i < got.n; i++) {
+            size_t l = strlen(m.sym[i]);
+            if (got.code[i] == want.code[i]) continue;
+            miss++;
+            if (l >= 2 && strchr("{+", m.sym[i][l - 1])) m.sym[i][l - 1] = 0, fixed = 1;
+        }
+        if (fixed) {
+            double d0 = d;
+            TRY();
+            int now = got.n == want.n ? 0 : miss + 1;
+            for (int i = 0; i < got.n && got.n == want.n; i++) now += got.code[i] != want.code[i];
+            if (now >= miss) { memcpy(m.sym, was, sizeof was); d = d0; }  // no better: as reported
+        }
+    }
+    best = d;
+    result = 0;
+    // For each word in turn, each stress it can have (or none), and with it the syllable breaks and tones that come
+    // nearest, one by one until none comes nearer (a stress on the wrong syllable sounds further off than none, so
+    // the stress isn't settled first); the nearest of those is kept.
+    // each word's stress first set to its nearest, the others' as they are (one wrong in another word throws the
+    // search off: "ese mayúscula")
+    for (int ws = 0, nw_ = 0; ws < m.nn && nw_ < 2 && tries < budget;) {
+        int we = ws;
+        while (we + 1 < m.nn && !m.word[m.start[we + 1]]) we++;
+        if (ws == 0 && we + 1 >= m.nn) break;  // one word: the search does it
+        Marks base = m;
+        int at = -2;
+        double bd = d;
+        for (int c = ws; c <= we && tries < budget; c++) {
+            m = base;
+            for (int j = ws; j <= we; j++) m.stress[j] = j == c;
+            TRY();
+            if (d < bd) { bd = d; at = c; }
+        }
+        m = base;
+        if (at > -2) for (int j = ws; j <= we; j++) m.stress[j] = j == at;
+        d = bd;
+        ws = we + 1;
+        if (ws >= m.nn) { ws = 0; nw_++; }
+    }
+    best = d;
+    Marks keep = m, keep2 = m;
+    for (int pass = 0, better = 1; better && pass < 2 && tries < budget; pass++) {
+        better = 0;
+        for (int ws = 0; ws < m.nn;) {
+            int we = ws;
+            while (we + 1 < m.nn && !m.word[m.start[we + 1]]) we++;
+            // each stress tried once as the syllables are, and searched from the nearest of them; then none (which
+            // can come nearer than the right one while the syllables are wrong: mayúscula)
+            int order[50], no = 0;
+            double near[50];
+            for (int c = ws; c <= we + 1 && tries < budget; c++) {
+                int to = c > we ? -1 : c;
+                m = keep;
+                for (int j = ws; j <= we; j++) m.stress[j] = j == to;
+                TRY();
+                int at = no++;
+                while (at > 0 && to >= 0 && near[at - 1] > d) {  // none (tried last) stays last
+                    near[at] = near[at - 1]; order[at] = order[at - 1]; at--;
+                }
+                near[at] = d;
+                order[at] = to;
+            }
+            for (int c = 0; c < no && tries < budget; c++) {
+                m = keep;
+                int to = order[c];
+                for (int j = ws; j <= we; j++) m.stress[j] = j == to;
+                double here = near[c];
+                if (here < best) { best = here; keep2 = m; better = 1; }
+                for (int round = 0, closer = 1; closer && round < 3 && tries < budget; round++) {
+                    closer = 0;
+                    for (int k = 0; k < m.nn; k++) {
+                        int wk = k;  // the first syllable of k's word starts at the word
+                        while (wk > 0 && !m.word[m.start[wk]]) wk--;
+                        if (k > wk && !m.nodots) {
+                            int was = m.start[k];
+                            for (int st = m.lo[k]; st <= m.nuc[k]; st++) {
+                                if (st == was) continue;
+                                m.start[k] = st;
+                                TRY();
+                                if (d < here) { here = d; was = st; closer = 1; }
+                            }
+                            m.start[k] = was;
+                            if (m.lo[k] == m.nuc[k] && !m.stress[k]) {  // two vowels: one syllable, or two
+                                m.merged[k] = !m.merged[k];
+                                TRY();
+                                if (d < here) { here = d; closer = 1; }
+                                else m.merged[k] = !m.merged[k];
+                            }
+                        }
+                        if (m.ntone && !m.merged[k]) {
+                            int was = m.tone[k];
+                            for (int t = -1; t < m.ntone; t++) {
+                                char toned[16];
+                                if (t == was || (t >= 0 && !vx_tone_symbol(s->root, s->asset_root, e->key,
+                                                                           m.sym[m.nuc[k]], m.tones[t], toned)))
+                                    continue;
+                                m.tone[k] = t;
+                                TRY();
+                                if (d < here) { here = d; was = t; closer = 1; }
+                            }
+                            m.tone[k] = was;
+                        }
+                    }
+                }
+                if (here < best) { best = here; keep2 = m; better = 1; }
+            }
+            keep = keep2;
+            ws = we + 1;
+        }
+    }
+    m = keep;
+    marks_text(&m, s, e->key, out, cap);
+#undef TRY
+done:
+    if (mp) *mp = m;
+    if (getenv("CV_MARKSDEBUG"))
+        fprintf(stderr, "marks %s: %s after %d tries (%s)\n", syms, out, tries, result == 1 ? "same" : result ? "none" : "nearest");
+    free(text);
+    free(want.pcm);
+    free(got.pcm);
+    return result;
 }
 
 // Is anything said outside spelling (words a spelled character sits among)?
@@ -2125,7 +2531,7 @@ static int dialect_is(const char *language, const char *lang, const char *ref) {
 
 // One voice's phonemes for a text as X-SAMPA, a sound per token (`max` at most); -1 if it can't say them.
 static int xsampa_tokens(VxStream *s, const char *key, const char *language, const char *text, int evict,
-                         const char *keep, char tok[][16], int max) {
+                         const char *keep, char tok[][16], int max, int *sym_of) {
     Vx *vx = engine_for_opt(s, key, "", evict, keep);
     EngineSlot *e = NULL;
     for (int i = 0; vx && i < MAX_ENGINES; i++) if (s->engines[i].vx == vx) e = &s->engines[i];
@@ -2134,14 +2540,18 @@ static int xsampa_tokens(VxStream *s, const char *key, const char *language, con
     if (!e) return -1;
     if (!e->sym_read) { load_symbols(e); e->sym_read = 1; }
     if (!plain_phonemes(e, vx, text, sym, sizeof sym, &n)) return -1;
-    for (const char *p = sym; *p && k < max;) {
+    const char *p = sym;
+    for (int i = 0; *p && k < max; i++) {
         size_t l = strcspn(p, " ");
         char one[16];
         snprintf(one, sizeof one, "%.*s", (int)(l < sizeof one ? l : sizeof one - 1), p);
         p += l + (p[l] == ' ');
         char *x = vx_lhp_to_xsampa(one, language);
         if (!x) return -1;
-        if (*x && strlen(x) < 16) strcpy(tok[k++], x);
+        if (*x && strlen(x) < 16) {
+            if (sym_of) sym_of[k] = i;
+            strcpy(tok[k++], x);
+        }
         free(x);
     }
     return k;
@@ -2179,7 +2589,7 @@ static int reference_tokens(VxStream *s, const char *voice_key, const char *ref,
         if (i == 0) snprintf(key, sizeof key, "%.*s/%s", (int)bl, voice_key, ref);
         else snprintf(key, sizeof key, "%s/%s", builds[i], ref);
         if (i > 0 && bl == strlen(builds[i]) && !strncmp(voice_key, builds[i], bl)) continue;  // tried first
-        int n = xsampa_tokens(s, key, ref, text, 0, voice_key, tok, max);
+        int n = xsampa_tokens(s, key, ref, text, 0, voice_key, tok, max, NULL);
         if (n >= 0) return n;
     }
     return -1;
@@ -2200,15 +2610,27 @@ char *vxs_text_xsampa(VxStream *s, const char *voice_key, const char *language, 
         if (!e->sym_read) { load_symbols(e); e->sym_read = 1; }
         ok = plain_phonemes(e, vx, text, sym, sizeof sym, &n);
     }
+    // the stress, syllables and tones the voice gives it (voice_marks)
+    Marks mk;
+    char span[640];
+    int marked = -1;
+    if (ok && n) {
+        char t[160];
+        snprintf(t, sizeof t, "\x1b\\tn=normal\\%s", text);
+        marked = voice_marks(s, e, vx, t, sym, 240, &mk, span, sizeof span) == 1 ? 1 : -1;
+    }
     char a[64][16], b[64][16];
-    int na = -1, nb = -1;
+    int na = -1, nb = -1, amap[64];
     if (ok && n && ref) {
-        na = xsampa_tokens(s, voice_key, language, text, 1, NULL, a, 64);
+        na = xsampa_tokens(s, voice_key, language, text, 1, NULL, a, 64, amap);
         if (na > 0) nb = reference_tokens(s, voice_key, ref, text, b, 64);
     }
     pthread_mutex_unlock(&s->mu);
     if (!ok || !n) return NULL;
-    if (na <= 0 || nb <= 0) return vx_lhp_to_xsampa(sym, language);
+    if (na <= 0 || nb <= 0) {
+        char *x = marked >= 0 ? vx_lhp_span_to_xsampa(span, language) : NULL;
+        return x ? x : vx_lhp_to_xsampa(sym, language);
+    }
     // Line the two up sound by sound (fewest changes: a vowel for a vowel and a consonant for a consonant are
     // cheaper than across, and a rule's pair cheapest), then take the reference's sound where a rule says so.
     static const int kGap = 4;
@@ -2254,13 +2676,14 @@ char *vxs_text_xsampa(VxStream *s, const char *voice_key, const char *language, 
     for (int u = 0; rhotic && u + 1 < nus; u++)
         if (vus[u] && !strcmp(us[u + 1], "r") && !(u + 2 < nus && vus[u + 2])) rcol[u] = rafter[u + 1] = 1;
     static const char *const kRVowel[][2] = {{"E", "E@"}, {"i", "I@"}, {"I", "I@"}, {"U", "U@"}, {"u", "U@"}};
-    size_t len = 1;
+    size_t len = 1 + (size_t)na * 2;  // (marks)
     for (int i = 0; i < na; i++) len += strlen(a[i]) + 1;
     for (int j = 0; j < nb; j++) len += strlen(b[j]) + 1;
     char *o = malloc(len);
     if (!o) return NULL;
     o[0] = 0;
     for (int k = 0; k < np; k++) {
+        if (marked >= 0 && pa[k] >= 0) strcat(o, marks_before(&mk, amap[pa[k]]));
         int ui = en_us ? pa[k] : pb[k], gi = en_us ? pb[k] : pa[k];
         const char *own = pa[k] >= 0 ? (pr[k] >= 0 ? b[pb[k]] : a[pa[k]]) : NULL;
         if (rhotic && ui >= 0 && rcol[ui]) {

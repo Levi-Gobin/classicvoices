@@ -45,6 +45,14 @@ char *vx_lhp_to_xsampa(const char *symbols, const char *language);
 // in it isn't a symbol the voices know.
 char *vx_lhp_span_to_xsampa(const char *span, const char *language);
 
+// The voice's tones' names as its data gives them ("55", "214"; Thai's "1" to "5"), into names (max of them);
+// their number, 0 for a voice without tones.
+int vx_voice_tones(const char *voices_root, const char *asset_root, const char *voice_key, char names[][4], int max);
+// The voice's symbol `sym` with the tone `name` written in as the voice writes it (a55&I, Thai's i:&a1), into out;
+// 0 if the voice doesn't take it.
+int vx_tone_symbol(const char *voices_root, const char *asset_root, const char *voice_key, const char *sym,
+                   const char *name, char out[16]);
+
 // X-SAMPA -> IPA (UTF-8, malloc'd); NULL, with the offending byte's offset in
 // *bad (may be NULL), when something in it isn't X-SAMPA. A tone is X-SAMPA's
 // tone letters (_T _H _M _L _B, _R, _F) or Chao's numbers after _ (_214).
