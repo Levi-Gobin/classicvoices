@@ -1191,10 +1191,13 @@ static void put_cp(Str *o, uint32_t c) {
     str_add(o, u, encode(c, u));
 }
 
-// One of the voice's symbols as IPA into o; 0 if it can't be told. english: aspiration isn't written.
-static int symbol_ipa(const char *y, int english, Str *o) {
+// One of the voice's symbols as IPA into o; 0 if it can't be told. lang: the voice's language (English writes no
+// aspiration; Spanish's J is ʝ, its ñ n~).
+static int symbol_ipa(const char *y, const char *lang, Str *o) {
+    int english = lang_is(lang, "en");
     size_t n = strlen(y);
     if (!n) return 0;
+    if (lang_is(lang, "es") && !strcmp(y, "J")) { put_cp(o, 0x29D); return 1; }  // mayo (the others' J is ɲ: bagno)
     // the sounds a voice spells this way first, most common first where a symbol is the first choice of several
     static const struct { const char *y; uint32_t ipa; } kPrefer[] = {
         {"$", 0x259}, {"E0", 0x25C}, {"A", 0x251}, {"O", 0x254}, {"^", 0x28C}, {"@", 0xE6}, {"U", 0x28A}, {"I", 0x26A},
@@ -1221,7 +1224,7 @@ static int symbol_ipa(const char *y, int english, Str *o) {
         snprintf(a, sizeof a, "%.*s", (int)(amp - y), y);
         snprintf(b, sizeof b, "%s", amp + 1);
         size_t mark = o->n;
-        if (symbol_ipa(a, english, o) && symbol_ipa(b, english, o)) return 1;
+        if (symbol_ipa(a, lang, o) && symbol_ipa(b, lang, o)) return 1;
         o->n = mark;
         return 0;
     }
@@ -1235,7 +1238,7 @@ static int symbol_ipa(const char *y, int english, Str *o) {
                 char base[16];
                 snprintf(base, sizeof base, "%.*s", (int)(n - sl), y);
                 size_t mark = o->n;
-                if (symbol_ipa(base, english, o)) {
+                if (symbol_ipa(base, lang, o)) {
                     uint32_t m = kSuffix[i].ipa;
                     if (!(english && m == 0x2B0)) put_cp(o, m);
                     return 1;
@@ -1283,7 +1286,7 @@ char *vx_lhp_to_xsampa(const char *symbols, const char *language) {
         snprintf(tok, sizeof tok, "%.*s", (int)(l < sizeof tok ? l : sizeof tok - 1), p);
         p += l;
         if (!strcmp(tok, "#") || !strcmp(tok, "_") || !strcmp(tok, "'") || !strcmp(tok, ".")) continue;
-        if (!symbol_ipa(tok, english, &ipa)) { free(ipa.s); return NULL; }
+        if (!symbol_ipa(tok, language, &ipa)) { free(ipa.s); return NULL; }
     }
     str_add(&ipa, "", 0);
     char *x = ipa_to_xsampa(ipa.s ? ipa.s : "");
@@ -1317,7 +1320,7 @@ char *vx_lhp_span_to_xsampa(const char *span, const char *language) {
             memcpy(tok, span + i, l);
             tok[l] = 0;
             size_t mark = ipa.n;
-            if (symbol_ipa(tok, english, &ipa)) got = l;
+            if (symbol_ipa(tok, language, &ipa)) got = l;
             else ipa.n = mark;
         }
         if (!got) { free(ipa.s); return NULL; }

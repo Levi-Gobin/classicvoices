@@ -94,6 +94,7 @@ typedef struct {
     int sym_read;
     struct { char ch[8]; char *lhp; } spelled[64];  // characters as this voice spells them (spelled_lhp)
     int nspelled;
+    int dots_said;  // a syllable mark (.) in phonetic input: 0 not yet tried, 1 taken as one, 2 read as punctuation
     struct { char word[64]; size_t stem; char *lhp; } spliced[32];  // word endings as this voice says them
     int nspliced;  // (spliced_suffix; a ring once full)
 } EngineSlot;
@@ -105,6 +106,7 @@ static void slot_forget(EngineSlot *e) {   // what was learnt about the voice, w
     for (int i = 0; i < 32 && i < e->nspliced; i++) free(e->spliced[i].lhp);
     e->nspliced = 0;
     e->sym_read = 0;
+    e->dots_said = 0;
 }
 
 struct VxStream {
@@ -1012,6 +1014,47 @@ static void collect_phoneme_64(void *ctx, uint32_t code, uint32_t sample) {
 
 static char *spliced_word(EngineSlot *e, const char *start, size_t len, const char *rest);
 
+// Whether this voice reads a syllable mark in phonetic input as punctuation: some Mac OS X voices do (Diego, Monica,
+// Javier and Paulina say "punto", Anna and Yannick "Punkt", Ellen and Xander "punt"; Alexandros, Melina and Milena
+// stop there; Nico), where the iPhone's take it as a syllable's start. Told once, by the sounds of 'a.ba against
+// 'aba.
+static int plain_phonemes(EngineSlot *e, Vx *vx, const char *text, char *out, size_t cap, int *n);
+static int dots_said_aloud(EngineSlot *e, Vx *vx) {
+    if (!e->dots_said) {
+        char a[512], b[512];
+        int na = 0, nb = 0;
+        if (!e->sym_read) { load_symbols(e); e->sym_read = 1; }
+        int ok = plain_phonemes(e, vx, "\x1b\\toi=lhp\\'a.ba\x1b\\toi=orth\\", a, sizeof a, &na) &&
+                 plain_phonemes(e, vx, "\x1b\\toi=lhp\\'aba\x1b\\toi=orth\\", b, sizeof b, &nb);
+        e->dots_said = ok && strcmp(a, b) ? 2 : 1;
+    }
+    return e->dots_said == 2;
+}
+
+// Takes the syllable marks out of a segment's phonetic input (ESC\toi=lhp\ ... ESC\toi=orth\, ESC/+ ... ESC/+),
+// with their places in the text (src); returns the segment's new length.
+static size_t strip_phonetic_dots(char *seg, int32_t *src, size_t m) {
+    size_t o = 0;
+    int in = 0;
+    for (size_t i = 0; i < m;) {
+        size_t l = !strncmp(seg + i, "\x1b\\toi=lhp\\", 10) ? 10 : !strncmp(seg + i, "\x1b\\toi=orth\\", 11) ? 11
+                 : !strncmp(seg + i, "\x1b/+", 3) ? 3 : 0;
+        if (l) {
+            in = l == 10 ? 1 : l == 11 ? 0 : !in;
+            memmove(seg + o, seg + i, l);
+            memmove(src + o, src + i, l * sizeof *src);
+            o += l; i += l;
+            continue;
+        }
+        if (in && seg[i] == '.') { i++; continue; }
+        seg[o] = seg[i];
+        src[o++] = src[i++];
+    }
+    seg[o] = 0;
+    return o;
+}
+
+
 // The character as this voice spells it, in L&H+, as one word with its syllables marked ("'d^.bl%).ju:" for w: a
 // letter of several syllables said as one run falls in pitch, as phonemes without marks do), or NULL if it
 // can't be told.
@@ -1047,6 +1090,17 @@ static const char *spelled_lhp(VxStream *s, Vx *vx, const char *ch, size_t len) 
             a--; b--;
         }
         if (!rc2 && a > 0 && b == 0) split = a;
+        // or the letter first ("ese mayúscula", "S majuscule"): a new word where the small letter's sounds end
+        if (!rc2 && split < 0 && sm.n > 0) {
+            int i = 0, j = 0;
+            for (;;) {
+                while (i < l.n && e->sym[l.code[i] & 255] && (!strcmp(e->sym[l.code[i] & 255], "#") || !strcmp(e->sym[l.code[i] & 255], "_"))) i++;
+                while (j < sm.n && e->sym[sm.code[j] & 255] && (!strcmp(e->sym[sm.code[j] & 255], "#") || !strcmp(e->sym[sm.code[j] & 255], "_"))) j++;
+                if (j == sm.n || i == l.n || (l.code[i] & 255) != (sm.code[j] & 255)) break;
+                i++; j++;
+            }
+            if (j == sm.n && i > 0 && i < l.n) split = i;
+        }
     }
     char lhp[256] = "'";
     size_t o = 1;
@@ -1454,6 +1508,12 @@ static int speak_segmented(VxStream *s, Vx *vx, const char *primary_key, const c
                     vx_set_param(use, 2, (uint32_t)volume);
                 }
                 int prc = vx_set_param(use, 4, (uint32_t)(percent_pitch ? pitch_value_to_percent(pitch) : pitch));
+                // a voice that reads syllable marks as punctuation gets its phonemes without them
+                if ((strstr(seg, "\x1b\\toi=lhp\\") || strstr(seg, "\x1b/+")) && memchr(seg, '.', m)) {
+                    EngineSlot *ue = NULL;
+                    for (int i = 0; i < MAX_ENGINES; i++) if (s->engines[i].vx == use) ue = &s->engines[i];
+                    if (ue && dots_said_aloud(ue, use)) m = strip_phonetic_dots(seg, src, m);
+                }
                 if (getenv("VX_SEGDEBUG")) fprintf(stderr, "segment pitch=%d rate=%d vol=%d rc=%x %s [%s]\n", pitch, rate, volume, prc, use == fb ? "(fallback)" : "", seg);
                 int32_t *map = word_map(seg, src, m, (int32_t)(p - text), strncmp(vx_build_name(use), "iOS 7", 5) == 0,
                                         &k->map_n);
