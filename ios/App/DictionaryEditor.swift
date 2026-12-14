@@ -542,6 +542,10 @@ struct PhonemePage: View {
         + "p b t d k g q G\\ ? c J\\ m n N J F f v T D s z S Z x G h X R C j\\ s\\ z\\ tS dZ ts dz "
         + "l L 5 r r\\ 4 R j w H").split(separator: " ").map(String.init)
 
+    /// Tones, as Chao's numbers: the ones of the voice's own pitches are offered (Mandarin's five, Cantonese's six,
+    /// Thai's five), after the language's list, heard on ma.
+    static let tones = "_55 _35 _214 _51 _11 _33 _21 _13 _22 _45 _14".split(separator: " ").map(String.init)
+
     var body: some View {
         Page {
             PageSection(items.isEmpty ? "No sounds" : "Sounds of this voice") {
@@ -572,7 +576,7 @@ struct PhonemePage: View {
         guard !key.isEmpty else { return [] }
         let listed = DictionaryStore.phonemeExamples(language: lang)
         var out: [(xsampa: String, example: String, heard: String)] = [], seen = Set<String>()
-        for (x, ex) in listed.isEmpty ? Self.generic.map({ ($0, "") }) : listed {
+        for (x, ex) in (listed.isEmpty ? Self.generic.map({ ($0, "") }) : listed) + Self.tones.map({ ($0, "") }) {
             guard let ipa = VoiceEngine.ipa(xsampa: x),
                   let own = VoiceEngine.phonemeText(key: key, language: lang, ipa: ipa), !seen.contains(own) else { continue }
             seen.insert(own)  // the voice says it as one already in the list

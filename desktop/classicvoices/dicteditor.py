@@ -37,6 +37,9 @@ GENERIC = ("i y I Y e 2 E 9 { a A Q O o U u V @ 3 6 1 } M 7 8 & "
            "f v T D s z S Z x G h X R C j\\ s\\ z\\ "
            "tS dZ ts dz "
            "l L 5 r r\\ 4 R j w H").split()
+# Tones, as Chao's numbers: the ones of the voice's own pitches are offered (Mandarin's five, Cantonese's six, Thai's
+# five), after the language's list, heard on ma.
+TONES = "_55 _35 _214 _51 _11 _33 _21 _13 _22 _45 _14".split()
 
 TYPE_NAMES = {0: "Anywhere", 1: "Regular expression", 2: "Whole word"}
 WHOSE = {"community": "Community", "added": "Yours", "changed": "Yours (changed)", "removed": "Removed by you"}
@@ -117,7 +120,7 @@ class PhonemeDialog(wx.Dialog):
     def _items(self, data):
         """(X-SAMPA, example, engine text of the sound heard) for each sound the voice has, the language's
         list first, the same sound offered once."""
-        listed = cv_dicts.phoneme_examples(data, self.voice.language) or [(g, "") for g in GENERIC]
+        listed = (cv_dicts.phoneme_examples(data, self.voice.language) or [(g, "") for g in GENERIC]) + [(t, "") for t in TONES]
         try:
             info = self.voice.phonetics.sounds([x for x, _e in listed])
         except Exception:

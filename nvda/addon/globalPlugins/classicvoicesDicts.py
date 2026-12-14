@@ -35,6 +35,9 @@ GENERIC = ("i y I Y e 2 E 9 { a A Q O o U u V @ 3 6 1 } M 7 8 & "
            "f v T D s z S Z x G h X R C j\\ s\\ z\\ "
            "tS dZ ts dz "
            "l L 5 r r\\ 4 R j w H").split()
+# Tones, as Chao's numbers: the ones of the voice's own pitches are offered (Mandarin's five, Cantonese's six, Thai's
+# five), after the language's list, heard on ma.
+TONES = "_55 _35 _214 _51 _11 _33 _21 _13 _22 _45 _14".split()
 
 
 def _synth():
@@ -99,7 +102,7 @@ class PhonemeDialog(wx.Dialog):
         key, lang, _v, _d, data = self.info
         listed = cv_dicts.phoneme_examples(data, lang)
         out, seen = [], set()
-        for x, ex in listed or [(g, "") for g in GENERIC]:
+        for x, ex in (listed or [(g, "") for g in GENERIC]) + [(t, "") for t in TONES]:
             ipa = cv_lib.xsampa_to_ipa(x)
             if not ipa:
                 continue

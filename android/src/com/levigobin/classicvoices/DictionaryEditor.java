@@ -51,6 +51,9 @@ final class DictionaryEditor {
     private static final String[] GENERIC = ("i y I Y e 2 E 9 { a A Q O o U u V @ 3 6 1 } M 7 8 & a~ E~ O~ 9~ o~ "
             + "p b t d k g q G\\ ? c J\\ m n N J F f v T D s z S Z x G h X R C j\\ s\\ z\\ tS dZ ts dz "
             + "l L 5 r r\\ 4 R j w H").split(" ");
+    // tones, as Chao's numbers: the ones of the voice's own pitches are offered (Mandarin's five, Cantonese's six, Thai's
+    // five), after the language's list, heard on ma
+    private static final String[] TONES = "_55 _35 _214 _51 _11 _33 _21 _13 _22 _45 _14".split(" ");
     private static final int[] TYPES = {2, 0, 1};  // the Type choice's order: whole word, anywhere, regular expression
 
     private final MainActivity a;
@@ -751,6 +754,7 @@ final class DictionaryEditor {
         if (v.key.equals(soundsFor)) return sounds;
         List<String[]> listed = DictionaryStore.phonemeExamples(a, v.language);
         if (listed.isEmpty()) for (String g : GENERIC) listed.add(new String[] {g, ""});
+        for (String t : TONES) listed.add(new String[] {t, ""});
         List<String[]> out = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         for (String[] l : listed) {

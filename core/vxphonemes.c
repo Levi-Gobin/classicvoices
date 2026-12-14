@@ -1203,9 +1203,22 @@ static char *to_lhp(const char *ipa, const Inventory *inv, const AppleMap *m, co
     uint32_t cp[512];
     size_t n = decode(ipa, cp, 512);
     english_r(cp, &n, lang);
-    int tones = 0;
-    for (size_t i = 0; i < n; i++) tones |= is_tone(cp[i]);
+    int tones = 0, only = n > 0;
+    for (size_t i = 0; i < n; i++) tones |= is_tone(cp[i]), only &= is_tone(cp[i]);
     char *r = NULL;
+    if (only) {  // a tone alone (Insert Phoneme's list): said on ma, when the voice has one of just that pitch
+        char chao[4] = "";
+        for (size_t i = 0; i < n && i < 3; i++) chao[i] = (char)('5' - (cp[i] - 0x2E5));
+        int has = 0;
+        for (int i = 0; i < inv->ntone && !has; i++) {
+            const char *c = tone_chao(inv->tone[i], lang);
+            has = c && !strcmp(c, chao);
+        }
+        if (!has) return NULL;
+        char ma[64];
+        snprintf(ma, sizeof ma, "\xcb\x88ma%s", ipa);
+        return to_lhp(ma, inv, m, lang, length_mark);
+    }
     if (m && tones && (r = apple(ipa, m, inv))) return r;  // Apple's map knows tones (Chinese)
     Token t[512], syl[768];
     int nt = tokens(cp, n, t, 512);
@@ -1218,6 +1231,9 @@ static char *to_lhp(const char *ipa, const Inventory *inv, const AppleMap *m, co
 int vx_ipa_has_vowel(const char *ipa) {
     uint32_t cp[512];
     size_t n = decode(ipa, cp, 512);
+    int tone = n > 0;  // a tone alone, said on ma (to_lhp)
+    for (size_t i = 0; i < n; i++) tone &= is_tone(cp[i]);
+    if (tone) return 1;
     for (size_t i = 0; i < n; i++) {
         int b = base_index(cp[i]);
         if ((b >= 0 && kBase[b].vowel) || cp[i] == 0x329 || cp[i] == 0x30D) return 1;

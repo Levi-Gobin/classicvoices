@@ -25,11 +25,15 @@ extern "C" {
 // say nothing for a consonant on its own (joined to a word before it, with
 // nothing between, it is fine; `joined` says so). iOS 4 gets the older
 // ESC/+ ... ESC/+ switch, since it reads ESC\toi=lhp\ input out as text. voices_root and asset_root are vxs_create's and
-// vxs_set_asset_root's; language ("en-US", may be NULL) picks Apple's map.
+// vxs_set_asset_root's; language ("en-US", may be NULL) picks Apple's map. A tone alone (˥˥, Insert Phoneme's
+// list) is said on ma, and only by a voice that has a tone of just that pitch.
+//
+// Tone letters after a syllable (ma˨˩˦, X-SAMPA ma_214) give its vowel the voice's tone of that pitch, or its
+// nearest; voices without tones leave them out.
 char *vx_phoneme_text(const char *voices_root, const char *asset_root, const char *voice_key, const char *language,
                       const char *ipa, int joined);
 
-// Whether the IPA has a vowel or a syllabic consonant.
+// Whether the IPA has a vowel or a syllabic consonant, or is a tone alone (said on ma).
 int vx_ipa_has_vowel(const char *ipa);
 
 // The voice's own sounds (its symbols, space-separated, as vxs_text_xsampa gets them) as X-SAMPA, malloc'd; NULL
@@ -42,7 +46,8 @@ char *vx_lhp_to_xsampa(const char *symbols, const char *language);
 char *vx_lhp_span_to_xsampa(const char *span, const char *language);
 
 // X-SAMPA -> IPA (UTF-8, malloc'd); NULL, with the offending byte's offset in
-// *bad (may be NULL), when something in it isn't X-SAMPA.
+// *bad (may be NULL), when something in it isn't X-SAMPA. A tone is X-SAMPA's
+// tone letters (_T _H _M _L _B, _R, _F) or Chao's numbers after _ (_214).
 char *vx_xsampa_to_ipa(const char *xsampa, size_t len, size_t *bad);
 
 #ifdef __cplusplus
