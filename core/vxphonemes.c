@@ -62,10 +62,15 @@ static void str_puts(Str *b, const char *s) { str_add(b, s, strlen(s)); }
 
 // ---------------------------------------------------------------- voice data
 
-// The L&H+ symbols a voice accepts, sorted.
+// The L&H+ symbols a voice accepts, sorted, and its tones: the names its data gives them ("55", "214" in Mandarin;
+// "1" to "5" in Thai), which L&H+ writes into a syllable's vowel (a214, a55&I, $55%r, Thai's i:&a1). Cantonese's
+// table of symbols has no toned ones, but the voice takes them all the same (Apple's rules: fu22, a21&i).
 typedef struct {
     char **sym;
     size_t n;
+    char tone[12][4];
+    int ntone;
+    int toned_syms;  // whether the symbols include toned ones (a55): then a toned symbol must be one of them
 } Inventory;
 
 static int cmp_str(const void *a, const void *b) { return strcmp(*(char *const *)a, *(char *const *)b); }
@@ -95,6 +100,24 @@ static void inv_add(Inventory *inv, const unsigned char *key, unsigned k) {
 static int has_key(const unsigned char *base, unsigned k, unsigned v, unsigned count, const unsigned char *key) {
     for (unsigned j = 0; j < count; j++)
         if (strlen((const char *)key) <= k && !strncmp((const char *)base + (size_t)j * (k + v), (const char *)key, k)) return 1;
+    return 0;
+}
+
+// The tone number in a symbol (a214, a55&I, $55%r, Thai's i:&a1; Cantonese's a0 with 13 is a013): the 1-5s
+// after its first sound, at its end or before & or %. Into t (up to 3), with where it starts and ends; 0 if none.
+static int tone_in_symbol(const char *y, char t[4], size_t *from, size_t *to) {
+    size_t n = strlen(y);
+    for (size_t i = 1; i < n; i++) {
+        if (y[i] < '1' || y[i] > '5' || (y[i - 1] >= '1' && y[i - 1] <= '5')) continue;
+        size_t e = i;
+        while (e < n && y[e] >= '1' && y[e] <= '5') e++;
+        if (e - i > 3 || (e < n && y[e] != '&' && y[e] != '%')) continue;
+        if (y[0] == '\'' || y[0] == '%' || y[0] == '&') return 0;  // '2: secondary stress
+        if (t) { memcpy(t, y + i, e - i); t[e - i] = 0; }
+        if (from) *from = i;
+        if (to) *to = e;
+        return 1;
+    }
     return 0;
 }
 
@@ -136,6 +159,31 @@ static Inventory *read_inventory(const char *path) {
         if (!in && quote && hash) { in = base; ik = k; iv = v; ic = count; }
         else if (in && !quote && !hash) { ph = base; pk = k; pv = v; pc = count; }
     }
+    // the voice's tones: the table whose names are all tone numbers (1-5), besides tags in capitals (TQ: a question)
+    char tone[12][4];
+    int ntone = 0;
+    for (const unsigned char *c = find(d, n, 0, stmc); c && !ntone; c = find(d, n, (size_t)(c - d) + 4, stmc)) {
+        size_t at = (size_t)(c - d);
+        if (at + 16 > n || rd32(c + 4) < 10) continue;
+        unsigned k = rd16(c + 10), v = rd16(c + 12), count = rd16(c + 14);
+        const unsigned char *t = find(d, n, at + 8, stmf);
+        if (!k || !v || !t || count > 16 || (size_t)(t - d) + 8 > n || rd32(t + 4) != count * (k + v)) continue;
+        const unsigned char *base = t + 8;
+        if ((size_t)(base - d) + (size_t)count * (k + v) > n) continue;
+        int digits = 0, other = 0;
+        for (unsigned j = 0; j < count; j++) {
+            const unsigned char *key = base + (size_t)j * (k + v);
+            size_t l = strnlen((const char *)key, k);
+            int num = l > 0 && l < 4, caps = l > 0;
+            for (size_t q = 0; q < l; q++) {
+                num &= key[q] >= '1' && key[q] <= '5';
+                caps &= key[q] >= 'A' && key[q] <= 'Z';
+            }
+            if (num && digits < 12) memcpy(tone[digits++], key, l), tone[digits - 1][l] = 0;
+            else if (!caps) other = 1;
+        }
+        if (!other && digits >= 2) ntone = digits;
+    }
     Inventory *inv = NULL;
     if (in) {
         unsigned total = 0, missing = 0;
@@ -171,6 +219,21 @@ static Inventory *read_inventory(const char *path) {
             inv->sym[w++] = inv->sym[j];
         }
         inv->n = w;
+        // the symbols' own tones: told by the table, else (iOS 3's) the numbers on at least three symbols
+        int seen[12] = {0}, ntold = ntone;
+        for (size_t j = 0; j < inv->n; j++) {
+            char t[4];
+            if (!tone_in_symbol(inv->sym[j], t, NULL, NULL)) continue;
+            int q = 0;
+            while (q < ntone && strcmp(tone[q], t)) q++;
+            if (q == ntone && !ntold && ntone < 12) strcpy(tone[ntone++], t);
+            if (q < ntone) seen[q]++;
+        }
+        for (int q = 0; q < ntone; q++)
+            if (ntold || seen[q] >= 3) {
+                memcpy(inv->tone[inv->ntone++], tone[q], sizeof tone[q]);
+                inv->toned_syms |= seen[q] > 0;
+            }
     }
     free(d);
     return inv;
@@ -448,7 +511,8 @@ static const struct { uint32_t ipa; const char *suffix; } kSuffix[] = {
     {0x32F, ":~"},  // non-syllabic: Romanian's e̯ o̯ i̯ u̯
     {0x31D, "%T"},  // raised: Czech ř is r̝
     {0x348, "`"},  // tense (fortis): Korean ㅃ ㄸ ㄲ ㅉ ㅆ, p͈ written p* in X-SAMPA here
-    {0x2DE, ""},  // ˞ is a following R+
+    {0x325, "%>"},  // devoiced: Japanese's ɯ̥ i̥ (desu), u-%> i%>
+    {0x2DE, ""},  // ˞ is the voice's %r (Mandarin's $%r, er), else a following R+
 };
 #define RHOTIC 0x2DE
 
@@ -463,7 +527,7 @@ static int is_tie(uint32_t c) { return c == 0x35C || c == 0x361; }
 static int is_tone(uint32_t c) { return c >= 0x2E5 && c <= 0x2E9; }
 // everything else that can follow a sound and changes nothing L&H+ can say
 static int is_ignored(uint32_t c) {
-    static const uint32_t k[] = {0x32A, 0x325, 0x32C, 0x31A, 0x2BC, 0x2D1, 0x31F, 0x320, 0x308, 0x33D, 0x334, 0x339,
+    static const uint32_t k[] = {0x32A, 0x32C, 0x31A, 0x2BC, 0x2D1, 0x31F, 0x320, 0x308, 0x33D, 0x334, 0x339,
                                  0x31C, 0x31E, 0x318, 0x319, 0x330, 0x33C, 0x33A, 0x33B, 0x306, 0x301, 0x300, 0x304,
                                  0x30B, 0x30F, 0x30C, 0x302, 0x2191, 0x2193};
     if (is_tone(c)) return 1;
@@ -479,7 +543,10 @@ typedef struct {
     uint32_t mods[8];
     int nmods;
     int stress;          // 1 or 2
+    char tone[4];        // the syllable's tone as Chao numbers ("214"), on its vowel
 } Token;
+
+static int tok_vowel(const Token *t);
 
 // IPA -> tokens; -1 when a character has no meaning here.
 static int tokens(const uint32_t *ipa, size_t n, Token *out, size_t cap) {
@@ -498,7 +565,8 @@ static int tokens(const uint32_t *ipa, size_t n, Token *out, size_t cap) {
                 } else if ((suffix_of(d, &found), found)) {
                     if (t.nmods < 8) t.mods[t.nmods++] = d;
                     i++;
-                } else if (is_ignored(d)) i++;
+                } else if (is_tone(d)) break;
+                else if (is_ignored(d)) i++;
                 else break;
             }
             out[m++] = t;
@@ -514,6 +582,20 @@ static int tokens(const uint32_t *ipa, size_t n, Token *out, size_t cap) {
         } else if (is_boundary(c)) {
             if (m && out[m - 1].kind != K_WORD) out[m++] = (Token){.kind = K_WORD};
             i++;
+        } else if (is_tone(c)) {
+            // tone letters (˥ high to ˩ low, Chao's 5 to 1) after a syllable, or its vowel: that syllable's tone, on
+            // its vowel (the word's last sound if it has none: Mandarin's ʐ˥)
+            char tone[4] = "";
+            size_t k = 0;
+            for (; i < n && is_tone(ipa[i]); i++)
+                if (k < 3) tone[k++] = (char)('5' - (ipa[i] - 0x2E5));
+            tone[k] = 0;
+            int at = -1;
+            for (int j = (int)m - 1; j >= 0 && out[j].kind != K_WORD && at < 0; j--)
+                if (tok_vowel(&out[j])) at = j;
+            for (int j = (int)m - 1; j >= 0 && out[j].kind != K_WORD && at < 0; j--)
+                if (out[j].kind == K_SOUND) at = j;
+            if (at >= 0) memcpy(out[at].tone, tone, sizeof tone);
         } else if (is_ignored(c) || (suffix_of(c, &found), found)) i++;  // a stray modifier
         else return -1;
     }
@@ -752,8 +834,13 @@ static void spellings(const int *base, int nb, const uint32_t *mods, int nmods, 
             if (round) sp_add(&o, &c.v[i]);
         }
     free(c.v);
-    if (rhotic) {  // with a following R+ first
+    if (rhotic) {  // with %r on it first, then a following R+
         Spellings r = {0};
+        for (size_t i = 0; i < o.n; i++) {
+            Spelling s = o.v[i];
+            size_t l = s.n ? strlen(s.s[s.n - 1]) : 0;
+            if (s.n && l + 2 < sizeof s.s[0]) { memcpy(s.s[s.n - 1] + l, "%r", 3); sp_add(&r, &s); }
+        }
         for (size_t i = 0; i < o.n; i++) {
             Spelling s = o.v[i];
             if (s.n < 4) snprintf(s.s[s.n++], sizeof s.s[0], "R+");
@@ -828,6 +915,108 @@ static void put_spelling(Str *o, const Spelling *s) {
     for (int j = 0; j < s->n; j++) str_puts(o, s->s[j]);
 }
 
+
+// --- tones. A voice names its tones in its data (Inventory.tone). Mandarin's and Cantonese's names are their pitch
+// as Chao numbers (5 high to 1 low: 214 falls and rises again); Thai's are 1 to 5, whose pitch is given here: told by
+// the Thai voices' audio for words with each tone mark (กา ก่า ก้า ก๊า ก๋า: mid, low, falling, high, rising).
+static const struct { const char *lang; const char *names[6][2]; } kToneNames[] = {
+    {"th", {{"1", "14"}, {"2", "21"}, {"3", "33"}, {"4", "45"}, {"5", "51"}}},
+};
+
+// A tone name's pitch as Chao numbers; NULL if it isn't known.
+static const char *tone_chao(const char *name, const char *lang) {
+    if (strlen(name) >= 2) return name;
+    for (size_t i = 0; i < sizeof kToneNames / sizeof *kToneNames; i++)
+        if (lang_is(lang, kToneNames[i].lang))
+            for (int j = 0; j < 6 && kToneNames[i].names[j][0]; j++)
+                if (!strcmp(kToneNames[i].names[j][0], name)) return kToneNames[i].names[j][1];
+    return NULL;
+}
+
+// Chao numbers as three points: where the pitch starts, turns (or is halfway) and ends.
+static void tone_points(const char *c, double p[3]) {
+    size_t n = strlen(c);
+    double a = c[0] - '0', z = c[n - 1] - '0';
+    p[0] = a;
+    p[1] = n >= 3 ? c[1] - '0' : (a + z) / 2;
+    p[2] = z;
+}
+
+// The voice's name for a tone given as Chao numbers: the one of that pitch, else the nearest (Mandarin's 53 is its
+// 51, Thai's 24 its rising 14); NULL if it has no tones.
+static const char *tone_name(const Inventory *inv, const char *lang, const char *chao) {
+    const char *best = NULL;
+    double bd = 0, want[3];
+    tone_points(chao, want);
+    for (int i = 0; i < inv->ntone; i++) {
+        const char *c = tone_chao(inv->tone[i], lang);
+        if (!c) continue;
+        double p[3], d = 0;
+        tone_points(c, p);
+        for (int k = 0; k < 3; k++) d += (p[k] - want[k]) * (p[k] - want[k]);
+        // one that goes the same way (up, down, level) first: Thai's 53 is its falling 51, not its mid 33
+        double rise = p[2] - p[0], want_rise = want[2] - want[0];
+        if ((rise >= 2) != (want_rise >= 2) || (rise <= -2) != (want_rise <= -2)) d += 4;
+        if (!best || d < bd) { best = inv->tone[i]; bd = d; }
+    }
+    return best;
+}
+
+static int is_tone_name(const Inventory *inv, const char *t) {
+    for (int i = 0; i < inv->ntone; i++) if (!strcmp(inv->tone[i], t)) return 1;
+    return 0;
+}
+
+// Whether the voice takes this symbol: one of its own, or (where its table has no toned symbols, as Cantonese's)
+// one of them with a tone written in, or a tone alone.
+static int inv_takes(const Inventory *inv, const char *y) {
+    if (inv_has(inv, y)) return 1;
+    if (!inv->ntone || inv->toned_syms) return 0;
+    if (is_tone_name(inv, y)) return 1;
+    char t[4], base[32];
+    size_t a, z;
+    if (!tone_in_symbol(y, t, &a, &z) || !is_tone_name(inv, t) || strlen(y) >= sizeof base) return 0;
+    snprintf(base, sizeof base, "%.*s%s", (int)a, y, y + z);
+    return inv_has(inv, base);
+}
+
+// The symbol y with the tone t written in: before its & (a55&I), else its % ($55%r), else at its end (Thai's a:1,
+// i:&a1); the first of those the voice takes. 0 if none.
+static int toned_symbol(const Inventory *inv, const char *y, const char *t, char out[16]) {
+    size_t n = strlen(y), tl = strlen(t);
+    const char *amp = strchr(y, '&'), *pct = strchr(y, '%');
+    size_t at[3] = {amp ? (size_t)(amp - y) : 0, pct ? (size_t)(pct - y) : 0, n};
+    for (int k = 0; k < 3; k++) {
+        if (!at[k] || n + tl >= 16) continue;
+        snprintf(out, 16, "%.*s%s%s", (int)at[k], y, t, y + at[k]);
+        if (inv_takes(inv, out)) return 1;
+    }
+    return 0;
+}
+
+// A spelling with the tone on its vowel (its first symbol that is one, else its last).
+static int toned_spelling(const Inventory *inv, Spelling *s, const char *t) {
+    if (!s->n) return 0;
+    int at = s->n - 1;
+    for (int j = 0; j < s->n; j++)
+        if (strchr("aeiouyAEIOUY$@^", s->s[j][0])) { at = j; break; }
+    char y[16];
+    if (!toned_symbol(inv, s->s[at], t, y)) return 0;
+    snprintf(s->s[at], sizeof s->s[at], "%s", y);
+    return 1;
+}
+
+// The first spelling the voice has with the tone written in.
+static int pick_toned(const Spellings *l, const Inventory *inv, const char *t, Spelling *out) {
+    for (size_t i = 0; i < l->n; i++) {
+        int ok = 1;
+        for (int j = 0; j < l->v[i].n && ok; j++) ok = inv_has(inv, l->v[i].s[j]);
+        Spelling s = l->v[i];
+        if (ok && toned_spelling(inv, &s, t)) { *out = s; return 1; }
+    }
+    return 0;
+}
+
 static char *convert(const Token *t, int n, const Inventory *inv, const char *lang, int length_mark) {
     int english = lang_is(lang, "en"), danish = lang_is(lang, "da");
     Str o = {0};
@@ -864,7 +1053,15 @@ static char *convert(const Token *t, int n, const Inventory *inv, const char *la
                 !(i + 2 < n && tok_vowel(&t[i + 2])))
                 b = base_index(g == 'w' ? 'u' : 'i');
             Spelling s;
-            if (pair_spelling(&t[i], &t[i + 1], b, inv, lang, &s)) { put_spelling(&o, &s); got = 1; i++; }
+            if (pair_spelling(&t[i], &t[i + 1], b, inv, lang, &s)) {
+                const char *tc = t[i + 1].tone[0] ? t[i + 1].tone : t[i].tone;
+                const char *tn = *tc ? tone_name(inv, lang, tc) : NULL;
+                Spelling toned = s;
+                if (tn && toned_spelling(inv, &toned, tn)) s = toned;
+                put_spelling(&o, &s);
+                got = 1;
+                i++;
+            }
         }
         if (!got) {
             uint32_t mods[9];
@@ -887,6 +1084,9 @@ static char *convert(const Token *t, int n, const Inventory *inv, const char *la
             Spellings l;
             spellings(t[i].base, t[i].nbase, mods, nm, lang, 0, &l);
             const Spelling *s = pick(&l, inv);
+            const char *tn = t[i].tone[0] ? tone_name(inv, lang, t[i].tone) : NULL;
+            Spelling toned;
+            if (tn && pick_toned(&l, inv, tn, &toned)) s = &toned;
             if (s) {
                 put_spelling(&o, s);
                 got = 1;
@@ -940,7 +1140,7 @@ static char *apple(const char *ipa, const AppleMap *m, const Inventory *inv) {
         }
         if (!best) { free(o.s); return NULL; }
         const char *v = m->val[bi];
-        if (!inv_has(inv, v) && strcmp(v, "_") && strcmp(v, ".")) { free(o.s); return NULL; }
+        if (!inv_takes(inv, v) && strcmp(v, "_") && strcmp(v, ".") && strcmp(v, "'")) { free(o.s); return NULL; }
         str_puts(&o, v);
         p += best;
     }
@@ -1180,6 +1380,9 @@ static const XS kXsampa[] = {
     {"=", "\xcc\xa9"}, {"_=", "\xcc\xa9"}, {"_h", "ʰ"}, {"_0", "\xcc\xa5"}, {"_j", "ʲ"}, {"'", "ʲ"}, {"_w", "ʷ"},
     {"`", "˞"}, {"_G", "ˠ"}, {"_?\\", "ˤ"}, {"_t", "\xcc\xa4"}, {"_^", "\xcc\xaf"}, {"_}", "\xcc\x9a"}, {"_r", "\xcc\x9d"},
     {"*", "\xcd\x88"},  // not X-SAMPA's own: tense, as Korean linguistics writes it (p* for p͈)
+    // tones: X-SAMPA's tone letters (_T top to _B bottom, _R rising, _F falling); also, and written back this way,
+    // Chao's numbers after _ (_214, _55), which X-SAMPA leaves unused (vx_xsampa_to_ipa)
+    {"_T", "˥"}, {"_H", "˦"}, {"_M", "˧"}, {"_L", "˨"}, {"_B", "˩"}, {"_R", "˩˥"}, {"_F", "˥˩"},
     {" ", " "}, {"-", ""},
     {"g", "g"},  // the plain letter g, which IPA text is often written with (after ɡ, which X-SAMPA reads it as)
 };
@@ -1197,6 +1400,22 @@ static int symbol_ipa(const char *y, const char *lang, Str *o) {
     int english = lang_is(lang, "en");
     size_t n = strlen(y);
     if (!n) return 0;
+    // a tone: alone (Cantonese's 22 after its syllable) or written into the symbol (a214, a55&I, Thai's a:1), as
+    // tone letters after the sound (a˨˩˦); a tone whose pitch isn't known (Swedish's word accents) is left out
+    char t[4], base[32];
+    size_t a, z;
+    int alone = n <= 3;
+    for (size_t i = 0; i < n; i++) alone &= y[i] >= '1' && y[i] <= '5';
+    if (alone || (tone_in_symbol(y, t, &a, &z) && n < sizeof base)) {
+        if (alone) snprintf(t, sizeof t, "%s", y);
+        else {
+            snprintf(base, sizeof base, "%.*s%s", (int)a, y, y + z);
+            if (!symbol_ipa(base, lang, o)) return 0;
+        }
+        const char *c = tone_chao(t, lang);
+        for (size_t i = 0; c && c[i]; i++) put_cp(o, (uint32_t)(0x2E5 + ('5' - c[i])));
+        return 1;
+    }
     if (lang_is(lang, "es") && !strcmp(y, "J")) { put_cp(o, 0x29D); return 1; }  // mayo (the others' J is ɲ: bagno)
     // the sounds a voice spells this way first, most common first where a symbol is the first choice of several
     static const struct { const char *y; uint32_t ipa; } kPrefer[] = {
@@ -1228,6 +1447,33 @@ static int symbol_ipa(const char *y, const char *lang, Str *o) {
         o->n = mark;
         return 0;
     }
+    // several marks in one group: kʷʰ is k%"w{"
+    const char *group = strstr(y, "%\"");
+    if (group && group > y && y[n - 1] == '"' && (size_t)(group - y) < 16) {
+        char b[16];
+        snprintf(b, sizeof b, "%.*s", (int)(group - y), y);
+        size_t mark = o->n;
+        int ok = symbol_ipa(b, lang, o);
+        for (const char *g = group + 2; ok && g < y + n - 1; g++) {
+            ok = 0;
+            for (size_t i = 0; i < sizeof kSuffix / sizeof *kSuffix && !ok; i++)
+                for (const char *a = kSuffix[i].suffix; *a && !ok; a = strchr(a, '|') ? strchr(a, '|') + 1 : a + strlen(a))
+                    if (a[0] == '%' && a[1] == *g && (a[2] == '|' || !a[2])) {
+                        if (!(english && kSuffix[i].ipa == 0x2B0)) put_cp(o, kSuffix[i].ipa);
+                        ok = 1;
+                    }
+        }
+        if (ok) return 1;
+        o->n = mark;
+        return 0;
+    }
+    if (n > 2 && !strcmp(y + n - 2, "%r")) {  // r-coloured (Mandarin's er, $%r)
+        char b[16];
+        snprintf(b, sizeof b, "%.*s", (int)(n - 2), y);
+        size_t mark = o->n;
+        if (n - 2 < sizeof b && symbol_ipa(b, lang, o)) { put_cp(o, RHOTIC); return 1; }
+        o->n = mark;
+    }
     // a symbol with a modifier's suffix (length, nasal, syllabic, aspirated ...)
     for (size_t i = 0; i < sizeof kSuffix / sizeof *kSuffix; i++) {
         const char *opts = kSuffix[i].suffix;
@@ -1257,6 +1503,16 @@ static char *ipa_to_xsampa(const char *ipa) {
     Str o = {0};
     size_t n = strlen(ipa);
     for (size_t i = 0; i < n;) {
+        if ((unsigned char)ipa[i] == 0xCB && i + 1 < n && (unsigned char)ipa[i + 1] >= 0xA5 &&
+            (unsigned char)ipa[i + 1] <= 0xA9) {  // tone letters ˥-˩ (U+02E5-9): _ and their Chao numbers
+            str_puts(&o, "_");
+            for (; i + 1 < n && (unsigned char)ipa[i] == 0xCB && (unsigned char)ipa[i + 1] >= 0xA5 &&
+                   (unsigned char)ipa[i + 1] <= 0xA9; i += 2) {
+                char d = (char)('5' - ((unsigned char)ipa[i + 1] - 0xA5));
+                str_add(&o, &d, 1);
+            }
+            continue;
+        }
         const XS *best = NULL;
         size_t bl = 0;
         for (size_t j = 0; j < sizeof kXsampa / sizeof *kXsampa; j++) {
@@ -1308,6 +1564,7 @@ char *vx_lhp_span_to_xsampa(const char *span, const char *language) {
         if (c == '_' || c == '#' || c == ' ' || c == '\t') { gap = ipa.n > 0; i++; continue; }
         if (c == '%' && span[i + 1] == '>') { put_cp(&ipa, 0x325); i += 2; continue; }  // devoiced (Japanese's ku̥)
         if (gap) { str_puts(&ipa, " "); gap = 0; }
+        if (c == '\'' && span[i + 1] == '2') { put_cp(&ipa, 0x2CC); i += 2; continue; }  // secondary stress ('2)
         if (c == '\'') { put_cp(&ipa, 0x2C8); i++; continue; }  // primary stress
         if (c == ',') { put_cp(&ipa, 0x2CC); i++; continue; }   // secondary stress
         if (c == '.') { str_puts(&ipa, "."); i++; continue; }   // syllable break
@@ -1340,6 +1597,18 @@ char *vx_xsampa_to_ipa(const char *x, size_t len, size_t *bad) {
     char *o = malloc(len * 4 + 1);
     size_t k = 0;
     for (size_t i = 0; i < len;) {
+        if (x[i] == '_' && i + 1 < len && x[i + 1] >= '1' && x[i + 1] <= '5') {  // a tone in Chao's numbers: _214
+            size_t e = i + 1;
+            while (e < len && e < i + 4 && x[e] >= '1' && x[e] <= '5') {
+                char u[4];
+                size_t ul = encode((uint32_t)(0x2E5 + ('5' - x[e])), u);
+                memcpy(o + k, u, ul);
+                k += ul;
+                e++;
+            }
+            i = e;
+            continue;
+        }
         const XS *best = NULL;
         size_t bl = 0;
         for (size_t j = 0; j < sizeof kXsampa / sizeof *kXsampa; j++) {
