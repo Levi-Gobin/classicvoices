@@ -591,7 +591,8 @@ struct PhonemePage: View {
     static func hear(_ item: (xsampa: String, example: String, heard: String), voiceKey: String, library: VoiceLibrary) {
         guard let v = library.items.first(where: { $0.entry?.key == voiceKey }) else { return }
         let word = item.example.replacingOccurrences(of: "\u{1b}", with: " ")
-        DirectPlayer.shared.tryOut("", engineText: item.heard + (word.isEmpty ? "" : ". " + word), voiceKey: voiceKey,
+        // a sentence's pause before the example (ESC\eos=1\: a lowercase word after a full stop would run on)
+        DirectPlayer.shared.tryOut("", engineText: item.heard + (word.isEmpty ? "" : ". \u{1b}\\eos=1\\" + word), voiceKey: voiceKey,
                                    language: v.language, rules: nil, rulesPack: nil, settings: library.settings)
     }
 }

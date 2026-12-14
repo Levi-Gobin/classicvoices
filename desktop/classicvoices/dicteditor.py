@@ -137,7 +137,8 @@ class PhonemeDialog(wx.Dialog):
             return
         _x, ex, heard = self.items[i]
         example = ex.replace("\x1b", "")
-        self.voice.say(heard + (". " + example if example else ""), engine=True)
+        # a sentence's pause before the example (ESC\eos=1\: a lowercase word after a full stop would run on)
+        self.voice.say(heard + (". \x1b\\eos=1\\" + example if example else ""), engine=True)
 
     def onKey(self, evt):
         if evt.GetKeyCode() == wx.WXK_SPACE:

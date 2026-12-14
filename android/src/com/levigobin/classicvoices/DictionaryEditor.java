@@ -790,7 +790,8 @@ final class DictionaryEditor {
                 public void run() {
                     // the sound, then its example word: a made-up word the entry turns into the sound
                     String word = it[1].replace('\u001b', ' ');
-                    a.speakPreview(v, "cvsoundcv" + (word.isEmpty() ? "" : ". " + word), "cvsoundcv\t~~" + it[2] + "~~\t1\t2");
+                    // with a sentence's pause between (a lowercase word after a full stop would run on)
+                    a.speakPreview(v, "cvsoundcv.", "cvsoundcv\t~~" + it[2] + "~~\t1\t2", word.trim().isEmpty() ? null : word);
                 }
             };
             attach(b, label, new Actions(Collections.singletonList(R.id.dict_action_preview),

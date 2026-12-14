@@ -1459,6 +1459,11 @@ public class MainActivity extends Activity implements ImportService.Listener {
 
     /** Says text in a voice through the app's own engine, with the dictionary entries given (.dic text). */
     void speakPreview(VoiceInfo v, String text, String entries) {
+        speakPreview(v, text, entries, null);
+    }
+
+    /** Says text, then (when given) after a sentence's pause, then. */
+    void speakPreview(VoiceInfo v, String text, String entries, String then) {
         if (!ttsReady) {
             Toast.makeText(this, R.string.not_ready, Toast.LENGTH_SHORT).show();
             return;
@@ -1472,6 +1477,12 @@ public class MainActivity extends Activity implements ImportService.Listener {
         Bundle params = new Bundle();
         params.putString(TtsService.PREVIEW_ENTRIES, entries == null ? "" : entries);
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, "preview");
+        if (then != null) {
+            tts.playSilentUtterance(250, TextToSpeech.QUEUE_ADD, "preview-pause");
+            Bundle none = new Bundle();
+            none.putString(TtsService.PREVIEW_ENTRIES, "");
+            tts.speak(then, TextToSpeech.QUEUE_ADD, none, "preview-then");
+        }
     }
 
     private static String join(List<String> parts, String sep) {
