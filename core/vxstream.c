@@ -1118,61 +1118,125 @@ static size_t phonetic_in(const char *p, const char **out) {
     return 0;
 }
 
-// How this voice ends `word` past its first `stem` bytes, in L&H+ ("boosted", 5 -> "I d"): its phonemes for the
-// whole word less as many as it says for the stem alone. NULL if that can't be told, "" if the ending
-// is silent (rewrit|e). (A community dictionary's
-// phonetic span followed by letters: cv_dict.h.)
-static const char *spliced_suffix(VxStream *s, Vx *vx, const char *word, size_t stem) {
-    EngineSlot *e = NULL;
-    for (int i = 0; i < MAX_ENGINES; i++) if (s->engines[i].vx == vx) e = &s->engines[i];
-    size_t wl = strlen(word);
-    if (!e || !stem || stem >= wl || wl >= sizeof e->spliced[0].word) return NULL;
-    int have = e->nspliced < 32 ? e->nspliced : 32;
-    for (int i = 0; i < have; i++)
-        if (e->spliced[i].stem == stem && !strcmp(e->spliced[i].word, word)) return e->spliced[i].lhp;
-    if (!e->sym_read) { load_symbols(e); e->sym_read = 1; }
-    char whole[512], part[512], stem_text[64];
-    int nw = 0, ns = 0;
-    snprintf(stem_text, sizeof stem_text, "%.*s", (int)stem, word);
-    char *lhp = NULL;
-    if (plain_phonemes(e, vx, word, whole, sizeof whole, &nw) && plain_phonemes(e, vx, stem_text, part, sizeof part, &ns) &&
-        ns > 0 && nw >= ns) {
-        const char *q = whole;
-        for (int i = 0; i < ns && q; i++) { q = strchr(q, ' '); if (q) q++; }
-        // as many sounds as the stem: the ending is silent (rewrit|e, Levi: "rewrite e")
-        if (nw == ns) lhp = strdup("");
-        else if (q && *q) lhp = strdup(q);
-    }
-    int slot = e->nspliced++ % 32;
-    if (e->nspliced > 32) free(e->spliced[slot].lhp);
-    snprintf(e->spliced[slot].word, sizeof e->spliced[slot].word, "%s", word);
-    e->spliced[slot].stem = stem;
-    e->spliced[slot].lhp = lhp;
-    return lhp;
+// Space-separated L&H+ symbols into an array (pointers into buf, which is changed); their number.
+static int split_syms(char *buf, char **out, int cap) {
+    int n = 0;
+    for (char *t = strtok(buf, " "); t && n < cap; t = strtok(NULL, " ")) out[n++] = t;
+    return n;
 }
 
-// How this voice starts `word` with its first `pre` bytes, in L&H+ ("decompile", 1 -> "d"): its phonemes for the
-// whole word, less as many at the end as it says for the rest alone. NULL if that can't be told. (Letters right
-// before a community dictionary's phonetic span: cv_dict.h.) Cached with the endings, as stem pre + 1000000.
-static const char *spliced_prefix(VxStream *s, Vx *vx, const char *word, size_t pre) {
+static int lhp_vowel(const char *y);
+
+// The same sound, aspirated or not, syllabic or not (k{ alone, k in the word; l%) at a word's end, l before -ed).
+static int sym_same(const char *a, const char *b) {
+    size_t la = strlen(a), lb = strlen(b);
+    if (la > 1 && a[la - 1] == '{') la--;
+    if (lb > 1 && b[lb - 1] == '{') lb--;
+    if (la > 2 && !memcmp(a + la - 2, "%)", 2)) la -= 2;
+    if (lb > 2 && !memcmp(b + lb - 2, "%)", 2)) lb -= 2;
+    return la == lb && !memcmp(a, b, la);
+}
+
+// Letters a voice would say as a word: a vowel among them (else it spells them, "sk" as "ess kay"; beyond ASCII,
+// taken as so).
+static int sayable(const char *t, size_t n) {
+    for (size_t i = 0; i < n; i++) {
+        unsigned char c = (unsigned char)t[i];
+        if (c >= 0x80 || strchr("aeiouyAEIOUY", c)) return 1;
+    }
+    return 0;
+}
+
+// How well two runs of L&H+ symbols line up, in order: 2 for each the same, 1 for a vowel against a vowel (a
+// word's "a" said alone as $, in it as @).
+static int align_score(char **x, int nx, char **y, int ny) {
+    int d[65][65];
+    for (int i = 0; i <= nx; i++)
+        for (int j = 0; j <= ny; j++) {
+            if (!i || !j) { d[i][j] = 0; continue; }
+            int m = sym_same(x[i - 1], y[j - 1]) ? 2 : lhp_vowel(x[i - 1]) && lhp_vowel(y[j - 1]) ? 1 : 0;
+            int best = d[i - 1][j - 1] + m;
+            if (d[i - 1][j] > best) best = d[i - 1][j];
+            if (d[i][j - 1] > best) best = d[i][j - 1];
+            d[i][j] = best;
+        }
+    return d[nx][ny];
+}
+
+// Where `word` is cut at byte `cut`, as a count of the voice's phonemes for the whole word (whole, nw of them):
+// how many of them its first `cut` letters make. The letters before the cut and those after it are each said
+// alone, and the cut goes where the two line up best with the whole word ("r" | "ugged": a lone "r" is the
+// letter's name, A R+, and "ugged" alone ^ g d; in the word, R+ ^ g I d, so the cut is after R+); of cuts as good,
+// the one nearest their counts. -1 if neither side can be said.
+static int cut_phonemes(EngineSlot *e, Vx *vx, const char *word, size_t cut, char **whole, int nw) {
+    size_t wl = strlen(word);
+    if (!cut) return 0;
+    if (cut >= wl) return nw;
+    char a[512], b[512], head[64], *ta[64], *tb[64];
+    int na = 0, nb = 0;
+    snprintf(head, sizeof head, "%.*s", (int)cut, word);
+    int oka = plain_phonemes(e, vx, head, a, sizeof a, &na), okb = plain_phonemes(e, vx, word + cut, b, sizeof b, &nb);
+    na = oka && na ? split_syms(a, ta, 64) : 0;
+    nb = okb && nb ? split_syms(b, tb, 64) : 0;
+    // a side with no vowel letters is spelled when said alone ("r" as "ar"): no help, unless both are
+    int say_a = sayable(word, cut), say_b = sayable(word + cut, wl - cut);
+    if (say_a != say_b) { if (!say_a) na = 0; else nb = 0; }
+    if (!na && !nb) return -1;
+    int best = -1, best_score = -1, best_share = -1, best_empty = 0, best_off = 0;
+    for (int k = 0; k <= nw; k++) {
+        int sa = align_score(ta, na, whole, k), sb = align_score(tb, nb, whole + k, nw - k), sc = sa + sb;
+        // of cuts as good: the one where each side's match is the larger share of its own sounds ("ssy" alone is
+        // spelled out: many sounds, few of them the word's), then one leaving no letters without sounds, then the
+        // one nearest their counts
+        int share = !na ? sb : !nb ? sa : sa * nb + sb * na;
+        int empty = (k == 0) + (k == nw);
+        int off = (na ? abs(na - k) : 0) + (nb ? abs(nb - (nw - k)) : 0);
+        if (sc > best_score || (sc == best_score && (share > best_share || (share == best_share &&
+            (empty < best_empty || (empty == best_empty && off < best_off)))))) {
+            best = k; best_score = sc; best_share = share; best_empty = empty; best_off = off;
+        }
+    }
+    if (getenv("CV_SPLICEDEBUG")) {
+        fprintf(stderr, "cut %s|%s whole=", head, word + cut);
+        for (int i = 0; i < nw; i++) fprintf(stderr, "%s ", whole[i]);
+        fprintf(stderr, " a=");
+        for (int i = 0; i < na; i++) fprintf(stderr, "%s ", ta[i]);
+        fprintf(stderr, " b=");
+        for (int i = 0; i < nb; i++) fprintf(stderr, "%s ", tb[i]);
+        fprintf(stderr, " -> %d\n", best);
+    }
+    return best;
+}
+
+// How this voice says the letters of `word` from byte `from` to byte `to`, in L&H+ (space-separated), as it says
+// them in the whole word ("boosted", 5..7 -> "I d"; "round", 1..5 -> "aU n d"; "asterisk", 2..6 -> "t E r I").
+// NULL if that can't be told, "" if they're silent (rewrit|e). Cached by word, from and to. (A community
+// dictionary's phonetic span with letters before, after or between them: cv_dict.h.)
+static const char *spliced_letters(VxStream *s, Vx *vx, const char *word, size_t from, size_t to) {
     EngineSlot *e = NULL;
     for (int i = 0; i < MAX_ENGINES; i++) if (s->engines[i].vx == vx) e = &s->engines[i];
-    size_t wl = strlen(word), key = pre + 1000000;
-    if (!e || !pre || pre >= wl || wl >= sizeof e->spliced[0].word) return NULL;
+    size_t wl = strlen(word), key = from << 16 | to;
+    if (!e || from >= to || to > wl || (!from && to == wl) || wl >= sizeof e->spliced[0].word) return NULL;
     int have = e->nspliced < 32 ? e->nspliced : 32;
     for (int i = 0; i < have; i++)
         if (e->spliced[i].stem == key && !strcmp(e->spliced[i].word, word)) return e->spliced[i].lhp;
     if (!e->sym_read) { load_symbols(e); e->sym_read = 1; }
-    char whole[512], part[512];
-    int nw = 0, nr = 0;
+    char whole[512], *tw[64];
+    int nw = 0;
     char *lhp = NULL;
-    if (plain_phonemes(e, vx, word, whole, sizeof whole, &nw) && plain_phonemes(e, vx, word + pre, part, sizeof part, &nr) &&
-        nr > 0 && nw > nr) {
-        const char *q = whole;
-        for (int i = 0; i < nw - nr && q; i++) { q = strchr(q, ' '); if (q) q++; }
-        size_t len = q ? (size_t)(q - whole - 1) : strlen(whole);
-        lhp = strndup(whole, len);
-        for (char *c = lhp; *c; c++) if (*c == ' ') memmove(c, c + 1, strlen(c));  // one word: no spaces
+    if (plain_phonemes(e, vx, word, whole, sizeof whole, &nw) && nw > 0) {
+        nw = split_syms(whole, tw, 64);
+        int k0 = cut_phonemes(e, vx, word, from, tw, nw), k1 = cut_phonemes(e, vx, word, to, tw, nw);
+        if (k0 >= 0 && k1 >= 0) {
+            if (k1 < k0) k1 = k0;
+            size_t len = 1;
+            for (int i = k0; i < k1; i++) len += strlen(tw[i]) + 1;
+            lhp = calloc(1, len);
+            for (int i = k0; i < k1; i++) {
+                if (i > k0) strcat(lhp, " ");
+                strcat(lhp, tw[i]);
+            }
+        }
     }
     int slot = e->nspliced++ % 32;
     if (e->nspliced > 32) free(e->spliced[slot].lhp);
@@ -1180,6 +1244,25 @@ static const char *spliced_prefix(VxStream *s, Vx *vx, const char *word, size_t 
     e->spliced[slot].stem = key;
     e->spliced[slot].lhp = lhp;
     return lhp;
+}
+
+// How this voice ends `word` past its first `stem` bytes ("boosted", 5 -> "I d"); NULL if that can't be told, ""
+// if the ending is silent (rewrit|e, Levi: "rewrite e").
+static const char *spliced_suffix(VxStream *s, Vx *vx, const char *word, size_t stem) {
+    return stem ? spliced_letters(s, vx, word, stem, strlen(word)) : NULL;
+}
+
+// How this voice starts `word` with its first `pre` bytes, as one word: no spaces ("decompile", 1 -> "d"). NULL
+// if that can't be told.
+static const char *spliced_prefix(VxStream *s, Vx *vx, const char *word, size_t pre) {
+    EngineSlot *e = NULL;
+    for (int i = 0; i < MAX_ENGINES; i++) if (s->engines[i].vx == vx) e = &s->engines[i];
+    const char *l = pre ? spliced_letters(s, vx, word, 0, pre) : NULL;
+    if (!l || !*l || !e) return NULL;
+    // kept unspaced in the cache's own string (a second ask finds it already joined)
+    for (int i = 0; i < 32 && i < e->nspliced; i++)
+        if (e->spliced[i].lhp == l) for (char *c = e->spliced[i].lhp; *c; c++) if (*c == ' ') memmove(c, c + 1, strlen(c));
+    return l;
 }
 
 // L&H+ symbols a syllable is built on (vowels start with one of these), and the consonants a syllable may begin
@@ -1452,6 +1535,13 @@ static int speak_segmented(VxStream *s, Vx *vx, const char *primary_key, const c
             continue;
         }
         size_t pin;
+        // phonemes right after phonemes, nothing between (pieces of one word, cv_dict.h): one phonetic run, so the
+        // engine says one word
+        if ((pin = phonetic_in(p, &pout)) && m >= strlen(pout) && !memcmp(seg + m - strlen(pout), pout, strlen(pout))) {
+            m -= strlen(pout);
+            p += pin;
+            continue;
+        }
         if (pending_pre && (pin = phonetic_in(p, &pout))) {
             SEG_PUT(p, pin, pending_at);
             p += pin;
@@ -1467,17 +1557,20 @@ static int speak_segmented(VxStream *s, Vx *vx, const char *primary_key, const c
             if (!bar || !we || bar > we || bar - w >= 63) continue;
             char word[64];
             snprintf(word, sizeof word, "%.*s", (int)(bar - w), w);
-            size_t stem = (size_t)atoi(bar + 1), wl = strlen(word);
+            // <stem bytes>, or <from>,<to> for letters between this word's phonetic spans
+            size_t stem = (size_t)atoi(bar + 1), wl = strlen(word), upto = wl;
+            const char *comma = memchr(bar, ',', (size_t)(we - bar));
+            if (comma) upto = (size_t)atoi(comma + 1);
             size_t in_len = phonetic_in(p, &pout);
             const char *in_at = p, *x = p + in_len, *xe = in_len ? strstr(x, pout) : NULL;
-            if (!xe || stem >= wl) continue;
+            if (!xe || stem >= upto || upto > wl) continue;
             const char *rest = xe + strlen(pout);
-            size_t rl = wl - stem;
+            size_t rl = upto - stem;
             int same = 1;
             for (size_t i = 0; i < rl && same; i++)
                 same = tolower((unsigned char)rest[i]) == tolower((unsigned char)word[stem + i]);
             if (!same) continue;
-            const char *suffix = spliced_suffix(s, vx, word, stem);
+            const char *suffix = spliced_letters(s, vx, word, stem, upto);
             if (!suffix) continue;
             // The ending starts with the consonant the phonemes end with: once ("propell" + "ed": the voice says
             // "propell" alone as p r Q p l=, one sound fewer than in "propelled", so its ending came out "l d")
@@ -1487,12 +1580,18 @@ static int speak_segmented(VxStream *s, Vx *vx, const char *primary_key, const c
                 while (xend > x && strchr("'.\"%", xend[-1])) xend--;
                 if (fl && fl <= (size_t)(xend - x) && !lhp_vowel(suffix) && !memcmp(xend - fl, suffix, fl))
                     suffix += fl + (suffix[fl] == ' ');
+                // or an affricate begun by that consonant ("architect" + "ure": t, then t&S in "architecture"): the
+                // phonemes' t is the affricate's
+                else if (fl > 2 && suffix[1] == '&' && xend > x && xend[-1] == suffix[0] && strchr("td", suffix[0]) &&
+                         (xend - 1 == x || xend[-2] != '&'))
+                    xe = xend - 1;
             }
             EngineSlot *slot = NULL;
             for (int i = 0; i < MAX_ENGINES; i++) if (s->engines[i].vx == vx) slot = &s->engines[i];
             // a silent ending: the phonemes as written, the letters left out
             char *joined = !*suffix ? strndup(x, (size_t)(xe - x)) : slot ? spliced_word(slot, x, (size_t)(xe - x), suffix) : NULL;
-            SEG_PUT(in_at, in_len, pending_pre ? pending_at : (size_t)(p - text));
+            if (m >= strlen(pout) && !memcmp(seg + m - strlen(pout), pout, strlen(pout))) m -= strlen(pout);  // one run
+            else SEG_PUT(in_at, in_len, pending_pre ? pending_at : (size_t)(p - text));
             PUT_PENDING_PREFIX(joined ? joined : x);
             if (joined) {
                 SEG_PUT(joined, strlen(joined), x - text);

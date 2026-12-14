@@ -747,6 +747,8 @@ char *cv_dict_speech_text_mapped(const CvDict *d, const CvRules *rules, const ch
                 // engine reads letters after phonemes as a word of their own, so it's told the whole word, to say
                 // the rest as it would in it (core/vxstream.c spliced_suffix). Only for L&H+ phoneme input
                 // (ESC\toi=lhp\, or iOS 4's ESC/+).
+                // Letters between this span and another in the same word ("a" ~~T~~ "teri" ~~T~~ "k"): said as
+                // they are in the word too (ESC\cvsp=asterisk|2,6\), and the pieces joined into one word.
                 size_t rl = 0;
                 while (s[rl] && word_byte(s[rl]) && span_at(d, s + rl) < 0) rl++;
                 if (rl && (!strncmp(ph, kPhonIn[0], strlen(kPhonIn[0])) || !strncmp(ph, kPhonIn[1], strlen(kPhonIn[1])))) {
@@ -755,14 +757,21 @@ char *cv_dict_speech_text_mapped(const CvDict *d, const CvRules *rules, const ch
                     while (ws > 0 && word_byte((unsigned char)text[ws - 1])) ws--;
                     while (we < tl && word_byte((unsigned char)text[we])) we++;
                     size_t wl = we - ws;
-                    int ends = wl > rl && wl < 64;
+                    int ends = wl > rl && wl < 64 && span_at(d, s + rl) < 0;  // (not letters before another span)
                     for (size_t i = 0; ends && i < rl; i++)
                         ends = tolower((unsigned char)text[we - rl + i]) == tolower(s[i]);
+                    char cmd[96];
+                    int n = 0;
                     if (ends) {
-                        char cmd[96];
-                        int n = snprintf(cmd, sizeof cmd, "\x1b\\cvsp=%.*s|%zu\\", (int)wl, text + ws, wl - rl);
-                        if (n > 0 && (size_t)n < sizeof cmd) mput(&o, cmd, (size_t)n, NULL, map[at]);
+                        n = snprintf(cmd, sizeof cmd, "\x1b\\cvsp=%.*s|%zu\\", (int)wl, text + ws, wl - rl);
+                    } else if (span_at(d, s + rl) >= 0 && wl < 64) {
+                        size_t from = (size_t)map[(const char *)s - a];  // where the letters are in text
+                        int same = from > ws && from + rl < we;
+                        for (size_t i = 0; same && i < rl; i++)
+                            same = tolower((unsigned char)text[from + i]) == tolower(s[i]);
+                        if (same) n = snprintf(cmd, sizeof cmd, "\x1b\\cvsp=%.*s|%zu,%zu\\", (int)wl, text + ws, from - ws, from - ws + rl);
                     }
+                    if (n > 0 && (size_t)n < sizeof cmd) mput(&o, cmd, (size_t)n, NULL, map[at]);
                 }
                 // The phonemes stand for the replaced text: its first position, and its last from their last
                 // sound on (the engine's word ends there, before the switch back to text: ESC\toi=orth\, ESC/+ or
