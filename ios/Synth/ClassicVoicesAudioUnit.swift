@@ -33,6 +33,11 @@ public final class ClassicVoicesAudioUnit: AVSpeechSynthesisProviderAudioUnit {
 
     public override var outputBusses: AUAudioUnitBusArray { busses }
 
+    /// The audio unit whose request the extension's one engine is speaking. VoiceOver and an app (Classic Voices
+    /// playing a sample) each have their own audio unit in this process, but share VoiceEngine.shared: another's
+    /// cancel mustn't stop this one's speech, nor its render take this one's audio.
+    private static let speaker = OSAllocatedUnfairLock<ObjectIdentifier?>(initialState: nil)
+
     /// The request being spoken and its SSML marks' names, for reporting
     /// each bookmark (ESC\mrk=N\) as the audio reaches it.
     private let marks = OSAllocatedUnfairLock<(request: AVSpeechSynthesisProviderRequest?, names: [String])>(
@@ -99,6 +104,7 @@ public final class ClassicVoicesAudioUnit: AVSpeechSynthesisProviderAudioUnit {
         let fallback = entry.flatMap { settings.pitchFallbackEnabled($0.identifier) ? VoiceCatalog.compactCounterpart(of: $0)?.key : nil }
         let pack = PronunciationRules.newerPack(forVoiceKey: key, identifier: entry?.identifier ?? "", language: language,
                                                 settings: settings)
+        Self.speaker.withLock { $0 = ObjectIdentifier(self) }
         VoiceEngine.shared.speak(job, voiceKey: key, fallbackKey: fallback, rulesPack: pack,
                                  resetCommands: settings.resetCommandsEnabled(entry?.identifier ?? ""),
                                  twentyFourHour: settings.twentyFourHour, modernRate: settings.modernRate,
@@ -115,7 +121,13 @@ public final class ClassicVoicesAudioUnit: AVSpeechSynthesisProviderAudioUnit {
 
     public override func cancelSpeechRequest() {
         marks.withLock { $0 = (nil, []) }
-        VoiceEngine.shared.cancel()
+        // only this audio unit's own speech (VoiceOver stopping its own mustn't silence a sample the app plays)
+        let mine = Self.speaker.withLock { owner -> Bool in
+            guard owner == ObjectIdentifier(self) else { return false }
+            owner = nil
+            return true
+        }
+        if mine { VoiceEngine.shared.cancel() }
     }
 
     public override var internalRenderBlock: AUInternalRenderBlock {
@@ -123,11 +135,19 @@ public final class ClassicVoicesAudioUnit: AVSpeechSynthesisProviderAudioUnit {
         let renderLog = self.renderLog, renderCount = self.renderCount
         let marks = self.marks
         let stats = self.stats
+        let me = ObjectIdentifier(self), speaker = Self.speaker
         return { [weak self] actionFlags, _, frameCount, _, outputData, _, _ in
             let buffers = UnsafeMutableAudioBufferListPointer(outputData)
             guard let raw = buffers[0].mData else { return noErr }
             let out = raw.assumingMemoryBound(to: Float.self)
             let frames = Int(frameCount)
+            // another audio unit's request has the engine now: this one's speech is over (its audio isn't ours)
+            if speaker.withLock({ $0 }) != me {
+                out.update(repeating: 0, count: frames)
+                buffers[0].mDataByteSize = UInt32(frames * MemoryLayout<Float>.size)
+                actionFlags.pointee = .offlineUnitRenderAction_Complete
+                return noErr
+            }
             var done: Int32 = 1
             var n = 0
             let entered = mach_absolute_time()
