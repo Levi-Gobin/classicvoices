@@ -92,8 +92,9 @@ typedef struct {
     char ldir[1200];       // the voice's folder (its phoneme table)
     char *sym[256];        // phoneme code -> L&H+ symbol, read when first needed (sym_read)
     int sym_read;
-    struct { char ch[8]; char *lhp; } spelled[64];  // characters as this voice spells them (spelled_lhp)
-    int nspelled;
+    struct { char ch[8]; char *lhp; } *spelled;  // characters as this voice spells them (spelled_lhp)
+    int nspelled, spelled_cap;
+    int spelled_read;   // the saved ones read from the cache folder (spelled_load); 2: that file is out of date
     int dots_said;  // a syllable mark (.) in phonetic input: 0 not yet tried, 1 taken as one, 2 read as punctuation
     struct { char word[64]; size_t stem; char *lhp; } spliced[32];  // word endings as this voice says them
     int nspliced;  // (spliced_suffix; a ring once full)
@@ -102,7 +103,8 @@ typedef struct {
 static void slot_forget(EngineSlot *e) {   // what was learnt about the voice, when another takes the slot
     for (int i = 0; i < 256; i++) { free(e->sym[i]); e->sym[i] = NULL; }
     for (int i = 0; i < e->nspelled; i++) free(e->spelled[i].lhp);
-    e->nspelled = 0;
+    free(e->spelled); e->spelled = NULL;
+    e->nspelled = e->spelled_cap = e->spelled_read = 0;
     for (int i = 0; i < 32 && i < e->nspliced; i++) free(e->spliced[i].lhp);
     e->nspliced = 0;
     e->sym_read = 0;
@@ -112,6 +114,7 @@ static void slot_forget(EngineSlot *e) {   // what was learnt about the voice, w
 struct VxStream {
     char root[1024];        // holds <build>/voiced and <build>/TTSResources/<lang>
     char asset_root[1024];  // downloaded (enhanced) voices: <build>/<lang>/broker.hdr.asset
+    char cache_dir[1024];   // where what's learnt about a voice is kept between sessions (vxs_set_cache_dir), or empty
 
     pthread_t thread;
     pthread_mutex_t mu;
@@ -1072,6 +1075,99 @@ static size_t strip_phonetic_dots(char *seg, int32_t *src, size_t m) {
 }
 
 
+// Spelled characters are kept between sessions in the cache folder, one file per voice ("spelled-ios6_en-US.txt"):
+// working one out takes the voice saying it a dozen or more times (0.2 s each with fast code, seconds without),
+// and the answer depends only on the voice, its pronunciation pack and this code. A header line names those; a
+// file whose header differs is written again. Each line after it is the character in hex, a tab, its L&H+
+// (nothing: spelled as before) and a tab. Several processes may share the file (VoiceOver's and the app's), so each new
+// line is appended in one write, and a line that doesn't read (cut short) is skipped.
+// SPELLED_VERSION: raise it whenever spelled_lhp, voice_marks or what they call could give another answer.
+#define SPELLED_VERSION 1
+#define SPELLED_MAX 4096
+
+static int spelled_room(EngineSlot *e) {
+    if (e->nspelled < e->spelled_cap) return 1;
+    if (e->spelled_cap >= SPELLED_MAX) return 0;
+    int cap = e->spelled_cap ? e->spelled_cap * 2 : 64;
+    void *p = realloc(e->spelled, (size_t)cap * sizeof *e->spelled);
+    if (!p) return 0;
+    e->spelled = p;
+    e->spelled_cap = cap;
+    return 1;
+}
+
+static int spelled_file(const VxStream *s, const EngineSlot *e, char *path, size_t cap, char *head, size_t hcap) {
+    if (!s->cache_dir[0] || !e->key[0]) return 0;
+    char key[sizeof e->key];
+    snprintf(key, sizeof key, "%s", e->key);
+    for (char *c = key; *c; c++) if (*c == '/' || *c == '\\' || *c == ':') *c = '_';
+    if ((size_t)snprintf(path, cap, "%s/spelled-%s.txt", s->cache_dir, key) >= cap) return 0;
+    const char *pack = e->pack;
+    for (const char *c = e->pack; *c; c++) if ((*c == '/' || *c == '\\') && c[1]) pack = c + 1;
+    snprintf(head, hcap, "classicvoices spelled %d %s %s\n", SPELLED_VERSION, e->key, pack[0] ? pack : "-");
+    return 1;
+}
+
+static void spelled_load(VxStream *s, EngineSlot *e) {
+    char path[1200], head[1200], line[1024];
+    e->spelled_read = 1;
+    if (!spelled_file(s, e, path, sizeof path, head, sizeof head)) return;
+    FILE *f = fopen(path, "rb");
+    if (!f) return;
+    if (!fgets(line, sizeof line, f) || strcmp(line, head)) { e->spelled_read = 2; fclose(f); return; }
+    while (fgets(line, sizeof line, f)) {
+        char *tab = strchr(line, '\t'), *nl = strchr(line, '\n');
+        // whole lines end in a tab: one cut short doesn't, even with a line break written after it
+        if (!tab || !nl || nl < tab + 2 || nl[-1] != '\t' || strchr(tab + 1, '\t') != nl - 1 || (tab - line) % 2 ||
+            tab == line || (size_t)(tab - line) / 2 >= sizeof e->spelled[0].ch) continue;
+        char ch[sizeof e->spelled[0].ch] = {0};
+        int bad = 0;
+        for (char *h = line; h < tab; h += 2) {
+            unsigned v;
+            if (!isxdigit((unsigned char)h[0]) || !isxdigit((unsigned char)h[1]) || sscanf(h, "%2x", &v) != 1 || !v) { bad = 1; break; }
+            ch[(h - line) / 2] = (char)v;
+        }
+        if (bad) continue;
+        nl[-1] = 0;
+        int dup = 0;
+        for (int i = 0; i < e->nspelled && !dup; i++) dup = !strcmp(e->spelled[i].ch, ch);
+        if (dup || !spelled_room(e)) continue;
+        memcpy(e->spelled[e->nspelled].ch, ch, sizeof ch);
+        e->spelled[e->nspelled++].lhp = tab[1] ? strdup(tab + 1) : NULL;
+    }
+    fclose(f);
+}
+
+static void spelled_line(FILE *f, const EngineSlot *e, int i, int newline) {
+    const char *lhp = e->spelled[i].lhp ? e->spelled[i].lhp : "";
+    if (strpbrk(lhp, "\t\n\r")) return;
+    char line[1024];
+    size_t o = newline ? (size_t)snprintf(line, sizeof line, "\n") : 0;   // after a line cut short
+    for (const char *c = e->spelled[i].ch; *c; c++) o += (size_t)snprintf(line + o, sizeof line - o, "%02x", (unsigned char)*c);
+    if ((size_t)snprintf(line + o, sizeof line - o, "\t%s\t\n", lhp) >= sizeof line - o) return;
+    fwrite(line, 1, strlen(line), f);
+    fflush(f);
+}
+
+static void spelled_save(VxStream *s, EngineSlot *e, int i) {
+    char path[1200], head[1200];
+    if (!spelled_file(s, e, path, sizeof path, head, sizeof head)) return;
+    FILE *f = NULL;
+    int cut = 0;
+    if (e->spelled_read != 2 && (f = fopen(path, "rb"))) {
+        cut = fseek(f, -1, SEEK_END) == 0 && getc(f) != '\n';
+        fclose(f);
+        f = fopen(path, "ab");
+    }
+    if (f) { setvbuf(f, NULL, _IOFBF, 1024); spelled_line(f, e, i, cut); fclose(f); return; }
+    // none yet, or one for another version: everything known goes in a new one
+    if (!(f = fopen(path, "wb"))) return;
+    fputs(head, f);
+    for (int j = 0; j <= i; j++) spelled_line(f, e, j, 0);
+    fclose(f);
+    e->spelled_read = 1;
+}
+
 // The character as this voice spells it, in L&H+, as one word with its syllables marked ("'d^.bl%).ju:" for w: a
 // letter of several syllables said as one run falls in pitch, as phonemes without marks do), or NULL if it
 // can't be told.
@@ -1079,9 +1175,10 @@ static const char *spelled_lhp(VxStream *s, Vx *vx, const char *ch, size_t len) 
     EngineSlot *e = NULL;
     for (int i = 0; i < MAX_ENGINES; i++) if (s->engines[i].vx == vx) e = &s->engines[i];
     if (!e || len >= sizeof e->spelled[0].ch) return NULL;
+    if (!e->spelled_read) spelled_load(s, e);
     for (int i = 0; i < e->nspelled; i++)
         if (strlen(e->spelled[i].ch) == len && !memcmp(e->spelled[i].ch, ch, len)) return e->spelled[i].lhp;
-    if (e->nspelled == (int)(sizeof e->spelled / sizeof e->spelled[0])) return NULL;
+    if (!spelled_room(e)) return NULL;
     if (!e->sym_read) { load_symbols(e); e->sym_read = 1; }
     char text[32];
     snprintf(text, sizeof text, "\x1b\\tn=spell\\%.*s", (int)len, ch);
@@ -1159,6 +1256,7 @@ static const char *spelled_lhp(VxStream *s, Vx *vx, const char *ch, size_t len) 
     }
     if (!joined && ok && said) for (char *c = lhp; *c; c++) if (*c == '\t') *c = ' ';
     e->spelled[e->nspelled].lhp = joined ? joined : ok && said ? strdup(lhp) : NULL;   // (NULL: spell it as before)
+    if (!rc) spelled_save(s, e, e->nspelled);   // (an engine that refused may say it another time)
     return e->spelled[e->nspelled++].lhp;
 }
 
@@ -2558,8 +2656,10 @@ void vxs_destroy(VxStream *s) {
     pthread_cond_broadcast(&s->cv);
     pthread_mutex_unlock(&s->mu);
     pthread_join(s->thread, NULL);
-    for (int i = 0; i < MAX_ENGINES; i++)
+    for (int i = 0; i < MAX_ENGINES; i++) {
         if (s->engines[i].vx) vx_close(s->engines[i].vx);
+        slot_forget(&s->engines[i]);
+    }
     if (s->mt) mte_close(s->mt);
     free(s->job_text);
     free(s->ring);
@@ -3079,6 +3179,12 @@ static int bench_pcm(void *ctx, const int16_t *pcm, size_t n) {
 void vxs_set_asset_root(VxStream *s, const char *path) {
     pthread_mutex_lock(&s->mu);
     snprintf(s->asset_root, sizeof s->asset_root, "%s", path);
+    pthread_mutex_unlock(&s->mu);
+}
+
+void vxs_set_cache_dir(VxStream *s, const char *path) {
+    pthread_mutex_lock(&s->mu);
+    snprintf(s->cache_dir, sizeof s->cache_dir, "%s", path ? path : "");
     pthread_mutex_unlock(&s->mu);
 }
 

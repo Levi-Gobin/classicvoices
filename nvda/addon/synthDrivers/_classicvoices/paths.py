@@ -53,6 +53,23 @@ def native_root():
     return os.path.join(data_root(), "Native")
 
 
+def cache_root():
+    """Where what the engine learns about each voice is kept between sessions
+    (vxs_set_cache_dir): per user, shared with the app and its SAPI voices, made
+    if it isn't there yet; None if it can't be."""
+    if os.name == "nt":
+        base = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "Classic Voices")
+    else:
+        base = os.environ.get("CLASSICVOICES_DATA") or os.path.join(
+            os.environ.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local", "share"), "classicvoices")
+    p = os.path.join(base, "Cache")
+    try:
+        os.makedirs(p, exist_ok=True)
+    except OSError:
+        return None
+    return p
+
+
 def ensure_dirs():
     for p in (voices_root(), downloads_root()):
         os.makedirs(p, exist_ok=True)

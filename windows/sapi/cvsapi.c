@@ -555,6 +555,18 @@ static int ensure_stream(Engine *e) {
     e->vxs = vxs_create(e->voices);
     if (!e->vxs) return 0;
     vxs_set_asset_root(e->vxs, e->downloads);
+    // what's learnt about each voice, kept between sessions: per user, shared with NVDA and the app
+    const WCHAR *base = _wgetenv(L"LOCALAPPDATA");
+    if (base && *base) {
+        WCHAR cache[MAX_PATH];
+        _snwprintf(cache, MAX_PATH, L"%ls\\Classic Voices", base);
+        cache[MAX_PATH - 1] = 0;
+        CreateDirectoryW(cache, NULL);
+        wcsncat(cache, L"\\Cache", MAX_PATH - 1 - wcslen(cache));
+        CreateDirectoryW(cache, NULL);
+        char *c = utf8_of(cache, -1);
+        if (c) { vxs_set_cache_dir(e->vxs, c); free(c); }
+    }
     return 1;
 }
 

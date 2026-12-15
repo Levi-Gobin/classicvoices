@@ -907,10 +907,20 @@ final class VoiceEngine {
             #endif
             stream = vxs_create(root.path)
             if let enhanced = VoiceCatalog.enhancedRoot { vxs_set_asset_root(stream, enhanced.path) }
+            if let cache = Self.cacheDir { vxs_set_cache_dir(stream, cache.path) }
         } else {
             log.error("voice resources not found in bundle")
             stream = nil
         }
+    }
+
+    /// Where the engine keeps what it learns about each voice between sessions (how it spells characters among
+    /// words): this process's own Caches folder (the speech extension's container), made if it isn't there.
+    private static var cacheDir: URL? {
+        guard let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else { return nil }
+        let dir = base.appendingPathComponent("Classic Voices", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return FileManager.default.fileExists(atPath: dir.path) ? dir : nil
     }
 
     /// `fallbackKey`: the compact voice that speaks the parts whose pitch

@@ -10,6 +10,7 @@ EXPORTS
     vxs_create
     vxs_destroy
     vxs_set_asset_root
+    vxs_set_cache_dir
     vxs_start
     vxs_cancel
     vxs_read

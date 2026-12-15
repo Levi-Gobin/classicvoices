@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "cv_catalog.h"
@@ -73,6 +74,18 @@ static char *bytes_utf(JNIEnv *env, jbyteArray a) {
     return s;
 }
 
+// What's learnt about each voice, kept between sessions: <data>/Cache, beside Downloads (Data.java's root).
+static void set_cache_dir(VxStream *s) {
+    char dir[sizeof g_downloads_root + 8];
+    snprintf(dir, sizeof dir, "%s", g_downloads_root);
+    char *slash = strrchr(dir, '/');
+    if (!slash) return;
+    snprintf(slash, sizeof dir - (size_t)(slash - dir), "/Cache");
+    struct stat st;
+    if (stat(dir, &st) && mkdir(dir, 0700) && stat(dir, &st)) return;
+    vxs_set_cache_dir(s, dir);
+}
+
 JNIEXPORT jboolean JNICALL Java_com_levigobin_classicvoices_Native_init(JNIEnv *env, jclass cls, jstring voices,
                                                                         jstring downloads, jstring native_dir) {
     (void)cls;
@@ -87,7 +100,7 @@ JNIEXPORT jboolean JNICALL Java_com_levigobin_classicvoices_Native_init(JNIEnv *
         snprintf(g_native_dir, sizeof g_native_dir, "%s", n);
         cv_set_native_dir(n);
         g_stream = vxs_create(g_voices_root);
-        if (g_stream) vxs_set_asset_root(g_stream, g_downloads_root);
+        if (g_stream) { vxs_set_asset_root(g_stream, g_downloads_root); set_cache_dir(g_stream); }
         pthread_rwlock_unlock(&g_life);
     }
     jboolean ok = g_stream != NULL;
@@ -111,7 +124,7 @@ static void reload_if_asked(void) {  // with g_mu held
     vxs_destroy(g_stream);
     cv_set_native_dir(g_native_dir);
     g_stream = vxs_create(g_voices_root);
-    if (g_stream) vxs_set_asset_root(g_stream, g_downloads_root);
+    if (g_stream) { vxs_set_asset_root(g_stream, g_downloads_root); set_cache_dir(g_stream); }
     pthread_rwlock_unlock(&g_life);
 }
 

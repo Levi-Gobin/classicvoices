@@ -134,7 +134,8 @@ class SynthDriver(SynthDriver):
             self._voices_root, self._downloads_root,
             on_index=self._on_index, on_done=self._on_done,
             feed=self._feed, idle=self._idle,
-            native_root=cv_paths.native_root(), on_notice=self._on_notice)
+            native_root=cv_paths.native_root(), on_notice=self._on_notice,
+            cache_root=cv_paths.cache_root())
         self._speaker.set_apple_tone(self._tone)
         self._speaker.set_steady_pauses(self._steady)
         self._speaker.set_spelling_pauses(self._spellPauses)

@@ -36,6 +36,8 @@ def load():
     lib.vxs_destroy.argtypes = [c.c_void_p]
     lib.vxs_set_asset_root.restype = None
     lib.vxs_set_asset_root.argtypes = [c.c_void_p, c.c_char_p]
+    lib.vxs_set_cache_dir.restype = None
+    lib.vxs_set_cache_dir.argtypes = [c.c_void_p, c.c_char_p]
     lib.vxs_start.restype = None
     lib.vxs_start.argtypes = [c.c_void_p, c.c_char_p, c.c_char_p,
                               c.c_int, c.c_int, c.c_int, c.c_int]

@@ -30,6 +30,10 @@ void vxs_destroy(VxStream *s);
 // addressed with keys like "ios6e/en-US".
 void vxs_set_asset_root(VxStream *s, const char *path);
 
+// A folder of the process's own where what's learnt about each voice is kept between sessions (how it spells
+// characters among words), or NULL for none. The folder must exist; it may be shared by several processes.
+void vxs_set_cache_dir(VxStream *s, const char *path);
+
 // Begin speaking (cancels anything in progress). rate/pitch are percentages
 // of normal (100); volume is 0-100, or -1 for the voice default (80).
 // trailing_pause_ms of silence is appended after the speech (SSML <break> at

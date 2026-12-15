@@ -31,7 +31,7 @@ class Speaker:
     worker thread; the caller (the synth driver) forwards them to NVDA."""
 
     def __init__(self, voices_root, downloads_root, on_index, on_done, feed, idle,
-                 native_root=None, on_notice=None):
+                 native_root=None, on_notice=None, cache_root=None):
         self._lib = lib.load()
         if native_root:
             self._lib.cv_set_native_dir(native_root.encode("utf-8"))
@@ -39,6 +39,8 @@ class Speaker:
         if not self._s:
             raise OSError("vxs_create failed")
         self._lib.vxs_set_asset_root(self._s, downloads_root.encode("utf-8"))
+        if cache_root:
+            self._lib.vxs_set_cache_dir(self._s, cache_root.encode("utf-8"))
         self._on_index = on_index
         self._on_done = on_done
         self._feed = feed  # feed(bytes, onDone=None); may block on the audio device

@@ -5,9 +5,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 typedef struct {
-    char root[1024], voices[1100], downloads[1100], native[1200];
+    char root[1024], voices[1100], downloads[1100], native[1200], cache[1100];
 } CvPaths;
 
 static inline const char *cv_abi_name(void) {
@@ -29,6 +30,14 @@ static inline void cv_paths_from_root(CvPaths *p, const char *root) {
     snprintf(p->voices, sizeof p->voices, "%s/Voices", root);
     snprintf(p->downloads, sizeof p->downloads, "%s/Downloads", root);
     snprintf(p->native, sizeof p->native, "%s/Native/%s", root, cv_abi_name());
+    snprintf(p->cache, sizeof p->cache, "%s/Cache", root);
+}
+
+// The cache folder (vxs_set_cache_dir), made if it isn't there yet; NULL if it can't be.
+static inline const char *cv_cache_dir(const CvPaths *p) {
+    struct stat st;
+    if (stat(p->cache, &st) && mkdir(p->cache, 0755) && stat(p->cache, &st)) return NULL;
+    return p->cache;
 }
 
 static inline void cv_default_paths(CvPaths *p) {

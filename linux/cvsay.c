@@ -166,6 +166,7 @@ int main(int argc, char **argv) {
     cv_set_native_dir(paths.native);
     VxStream *s = vxs_create(paths.voices);
     vxs_set_asset_root(s, paths.downloads);
+    vxs_set_cache_dir(s, cv_cache_dir(&paths));
     vxs_set_apple_tone(s, tone);
     vxs_set_spell_lowercase(s, lower);
     if (safe) vxs_set_safe_voice(s, safe);

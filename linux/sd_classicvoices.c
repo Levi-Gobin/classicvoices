@@ -378,6 +378,7 @@ int module_init(char **msg) {
     cv_set_native_dir(g_paths.native);
     g_stream = vxs_create(g_paths.voices);
     vxs_set_asset_root(g_stream, g_paths.downloads);
+    vxs_set_cache_dir(g_stream, cv_cache_dir(&g_paths));
     module_audio_set_server();
     pthread_create(&g_worker, NULL, worker, NULL);
     char m[1400];

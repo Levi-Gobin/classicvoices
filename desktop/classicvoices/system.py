@@ -285,6 +285,10 @@ class WinPlayer(Player):
             self._lib.cv_set_native_dir(native_dir().encode("utf-8"))
             self._s = self._lib.vxs_create(voices_root().encode("utf-8"))
             self._lib.vxs_set_asset_root(self._s, downloads_root().encode("utf-8"))
+            from _classicvoices import paths as cv_paths
+            cache = cv_paths.cache_root()
+            if cache:
+                self._lib.vxs_set_cache_dir(self._s, cache.encode("utf-8"))
         return self._s
 
     def speak(self, key, text, rate=100, language="", entries=None, engine=False):
