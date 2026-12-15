@@ -2952,3 +2952,15 @@ there, and 0.4.0's still load (ABI 1), so an update kept the old, slower code
   word has fewer. Not equality: German reads "pr" p e: ? ER (spelled p e: ER), "ss" E s t s E t. A lone letter always reads as its name, so the
   engine can't tell a vowel letter's from a consonant's (British "r" is just A, which matched rock's vowel and
   took it): a one-letter side keeps the old rule (a vowel letter or any non-ASCII letter).
+- Splice endings after a dictionary's phonemes for a word's start (Nico, 2026-12-14: `\breconfigur(e[ds]?|ing)\b`
+  -> `~~%rik@n"fIgj@r~~\1` said reconfigure's u R+ again after the phonemes). The letters said alone were the
+  only guide to where the ending starts: "reconfigur" alone is R+ I k A n f I g E0, its "e" alone i, and the tie
+  went to the e taking the u of -ure for its vowel. Now the phonemes themselves are lined up with the voice's
+  whole word (phonemes_end) and the ending starts after the last of its sounds they match: a global alignment
+  against the word's first k sounds (2 the same, 1 a vowel for a vowel, -1 any other or a sound left out on
+  either side), the first k scoring best, used when that's at least a point per symbol (else the letters decide,
+  as before). Same also: British aspirated t%{ for t, American English's flap r6 for t or d (download|ed). Only
+  when the phonemes start the word (not letters before them, not letters between spans). Tried and dropped:
+  short sides matching only exactly ("ve", "fi", "co" need their vowel's partial match: version, first, control
+  broke); consonant-for-consonant credit (configured's R+ took the d of -ed; the voice folds r into E0); the
+  plain in-order score without penalties (an r's r6 r6 skipped all of "rugged" to match its d).
