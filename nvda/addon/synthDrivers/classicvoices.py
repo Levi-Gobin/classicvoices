@@ -44,6 +44,22 @@ _RELEASE_ORDER = ("ios3", "ios4", "ios5", "ios6", "ios70", "ios7", "ios8", "ios9
 _KIND_ORDER = ("compact", "enhanced", "premium")
 
 
+def _join(pieces):
+    """The sequence's pieces as one text: a space between them, but none while
+    spelling (CharacterModeCommand), where a space is a character too: Arabic
+    voices said "مسافة" (space) after each letter (issue 6)."""
+    out, spelling = "", False
+    for piece in pieces:
+        if piece == ESC_NORMAL:
+            spelling = False
+        elif out and not spelling:
+            out += " "
+        out += piece
+        if piece == ESC_SPELL:
+            spelling = True
+    return out.strip()
+
+
 def _only_commands(text):
     return not re.sub(r"\x1b\\[^\\]*\\", "", text).strip()
 
@@ -302,7 +318,7 @@ class SynthDriver(SynthDriver):
             if isinstance(item, LangChangeCommand):
                 want = self._lang_voice(item.lang)
                 if want != key and want in self._voices:
-                    parts.append((key, " ".join(text).strip(), indexes, pack))
+                    parts.append((key, _join(text), indexes, pack))
                     key, voice, pack = want, self._voices[want], self._pack(want)
                     text, indexes = list(state.values()), []  # what the commands set goes on
                 prev = item
@@ -361,7 +377,7 @@ class SynthDriver(SynthDriver):
                 else:
                     text.append(lhp or item.text or "")
             prev = item
-        parts.append((key, " ".join(text).strip(), indexes, pack))
+        parts.append((key, _join(text), indexes, pack))
         for i, (k, t, idx, pk) in enumerate(parts):
             if i < len(parts) - 1 and not idx and _only_commands(t):
                 continue  # nothing to say before the language changed
