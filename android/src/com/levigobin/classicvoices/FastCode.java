@@ -117,7 +117,7 @@ final class FastCode {
         }
     }
 
-    /** Set when a build failed or was stopped: then it starts only from the Speed up the voices page. */
+    /** Set when a build failed or was stopped: then it starts only from the Fast code page. */
     static boolean autoOff(Context c) {
         return Data.prefs(c).getBoolean("fast_auto_off", false);
     }

@@ -20,7 +20,7 @@ says what pressing it does first ("Download Samantha (enhanced), 123.2 MB");
 a download shows a progress bar under its Stop button that moves by 1%, and
 TalkBack reads it its own way.
 
-1. **Get the firmware** (on a tab's first page): tap a firmware to stream
+1. **Get firmware** (on a tab's first page): tap a firmware to stream
    just its root filesystem from Apple; the engine and voices are copied out
    (a few dozen MB stay on the phone). Use Wi-Fi. You can also import an
    IPSW already on the phone. Each version says which firmware it needs:

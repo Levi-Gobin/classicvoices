@@ -971,7 +971,7 @@ struct VoiceDetail: View {
                     Text("When off, this voice is hidden from Settings, VoiceOver and Spoken Content, but stays downloaded.")
                 }
                 Section {
-                    OverridePicker("Pronunciation rules", general: library.settings.rules,
+                    OverridePicker("Apple’s pronunciation rules", general: library.settings.rules,
                                    value: library.settings.rulesOverride[item.id]) { v in
                         library.updateSettings { $0.rulesOverride[item.id] = v }
                     }
@@ -1146,7 +1146,7 @@ struct SpeechSettingsView: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Pronunciation rules", isOn: Binding(
+                Toggle("Apple’s pronunciation rules", isOn: Binding(
                     get: { library.settings.rules },
                     set: { v in library.updateSettings { $0.rules = v } }))
             } footer: {
@@ -1195,7 +1195,7 @@ struct SpeechSettingsView: View {
                 Text("Voices pause before, between and after spelled letters. When off, spelling is as fast as other speech. iOS 3 and 4 voices always pause. Does not apply to MacinTalk voices.")
             }
             Section {
-                Toggle("Spell capitals as lowercase", isOn: Binding(
+                Toggle("Lowercase spelling", isOn: Binding(
                     get: { library.settings.spellLowercase },
                     set: { v in library.updateSettings { $0.spellLowercase = v } }))
             } footer: {
