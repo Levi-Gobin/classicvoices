@@ -52,32 +52,32 @@ final class Firmware {
     static final Build[] BUILDS = {
         new Build("ios6", "10B500", "iPhone2,1", "iOS 6.1.6",
                 "https://secure-appldnld.apple.com/iOS6.1/091-3457.20140221.Btt3e/iPhone2,1_6.1.6_10B500_Restore.ipsw",
-                822970962L, "The iOS 6 voices. Also needed for the enhanced iOS 6 voices and the Lion and Mountain Lion voices."),
+                822970962L, "iOS 6 voices. Also required for the iOS 6 enhanced voices and the Lion and Mountain Lion voices."),
         new Build("ios5", "9B206", "iPhone2,1", "iOS 5.1.1",
                 "https://secure-appldnld.apple.com/iOS5.1.1/041-4347.20120427.o2yov/iPhone2,1_5.1.1_9B206_Restore.ipsw",
-                720391327L, "The iOS 5 voices, and the engine for the enhanced iOS 5 voices."),
+                720391327L, "iOS 5 voices, and the engine for the iOS 5 enhanced voices."),
         new Build("ios4", "8L1", "iPhone2,1", "iOS 4.3.5",
                 "https://secure-appldnld.apple.com/iPhone4/041-1965.20110721.gxUB5/iPhone2,1_4.3.5_8L1_Restore.ipsw",
-                440577895L, "The iOS 4 voices."),
+                440577895L, "iOS 4 voices."),
         new Build("ios3", "7E18", "iPhone2,1", "iPhone OS 3.1.3",
                 "https://secure-appldnld.apple.com/iPhone/061-7472.20100202.8tugj/iPhone2,1_3.1.3_7E18_Restore.ipsw",
-                305122343L, "The iOS 3 voices, as VoiceOver first spoke on the iPhone."),
+                305122343L, "iOS 3 voices, the first VoiceOver voices on iPhone."),
         new Build("ios70", "11B651", "iPhone3,1", "iOS 7.0.6",
                 "https://secure-appldnld.apple.com/iOS7/031-3020.20140221.8j5GW/iPhone3,1_7.0.6_11B651_Restore.ipsw",
-                1201645522L, "The iOS 7 voices, the engine for the enhanced iOS 7 voices, and for the Mac OS X Mavericks compact voices."),
+                1201645522L, "iOS 7 voices, and the engine for the iOS 7 enhanced voices and the Mac OS X Mavericks compact voices."),
         new Build("ios7", "11D257", "iPhone3,1", "iOS 7.1.2",
                 "https://secure-appldnld.apple.com/iOS7.1/031-4812.20140627.cq6y8/iPhone3,1_7.1.2_11D257_Restore.ipsw",
-                1204958925L, 150000000L, "The iOS 7.1 voices, read straight from Apple's server; also the engine for the"
+                1204958925L, 150000000L, "iOS 7.1 voices, read directly from Apple's server. Also the engine for the"
                 + " iOS 7 Siri voices and the Mac OS X Mavericks compact voices."),
         new Build("ios8", "12H321", "iPhone5,1", "iOS 8.4.1",
                 "https://secure-appldnld.apple.com/ios8.4.1/031-31186-20150812-751D243C-3C8F-11E5-8E4F-B51A3A53DB92/iPhone5,1_8.4.1_12H321_Restore.ipsw",
-                1657778104L, "The iOS 8 voices, and the engine for their enhanced versions."),
+                1657778104L, "iOS 8 voices, and the engine for the iOS 8 enhanced voices."),
         new Build("ios9", "13G36", "iPhone5,1", "iOS 9.3.5",
                 "https://secure-appldnld.apple.com/iOS9.3.5/031-73092-20160825-6A2CE0C8-6711-11E6-8CBD-153834D2D062/iPhone5,1_9.3.5_13G36_Restore.ipsw",
-                1697397152L, "The iOS 9 voices, and the engine for their enhanced versions (also iOS 10's)."),
+                1697397152L, "iOS 9 voices, and the engine for the iOS 9 and iOS 10 enhanced voices."),
         new Build("ios10", "14G61", "iPhone5,1", "iOS 10.3.4",
                 "https://updates.cdn-apple.com/2019/ios/091-25277-20190722-0C1B94DE-992C-11E9-A2EE-E2C9A77C2E40/iPhone_4.0_32bit_10.3.4_14G61_Restore.ipsw",
-                2000796302L, "The iOS 10 voices, and the engine for the Mac OS X Mavericks premium voices."),
+                2000796302L, "iOS 10 voices, and the engine for the Mac OS X Mavericks premium voices."),
     };
 
     static Build byKey(String key) {
@@ -274,7 +274,7 @@ final class Firmware {
                 last = e instanceof IOException ? (IOException) e : new IOException(e.toString());
             }
         }
-        throw new IOException("The Apple Wiki is unreachable: " + (last != null ? last.getMessage() : "?"));
+        throw new IOException("Couldn't connect to The Apple Wiki: " + (last != null ? last.getMessage() : "?"));
     }
 
     private static String enc(String s) throws IOException {
@@ -315,7 +315,7 @@ final class Firmware {
             if (any.find()) return any.group(1).toLowerCase();
             throw new IOException("no decryption key for " + rootfsName + " on " + title);
         } catch (org.json.JSONException e) {
-            throw new IOException("unexpected answer from The Apple Wiki: " + e.getMessage());
+            throw new IOException("unexpected response from The Apple Wiki: " + e.getMessage());
         }
     }
 
@@ -380,7 +380,7 @@ final class Firmware {
                 throw e;
             } catch (Exception e) {  // anything unexpected: the whole image, as before
                 android.util.Log.w("ClassicVoices", "range import of " + b.key + " failed", e);
-                p.step("Reading it in place didn't work (" + e.getMessage() + "); downloading the whole firmware");
+                p.step("Partial download failed (" + e.getMessage() + "). Downloading the whole firmware");
                 deleteTree(new File(voices, b.key + ".importing"));
             }
         }

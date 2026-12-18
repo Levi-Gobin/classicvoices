@@ -300,7 +300,7 @@ final class Update {
         if (r.sha256 != null) {
             StringBuilder hex = new StringBuilder();
             for (byte x : sha.digest()) hex.append(String.format("%02x", x));
-            if (!hex.toString().equals(r.sha256)) throw new java.io.IOException("the download doesn't match what GitHub published");
+            if (!hex.toString().equals(r.sha256)) throw new java.io.IOException("the download doesn't match the published checksum");
         }
     }
 }

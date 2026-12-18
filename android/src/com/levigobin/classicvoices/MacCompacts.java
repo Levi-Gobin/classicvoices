@@ -376,7 +376,7 @@ final class MacCompacts {
             OutputStream m = new FileOutputStream(new File(dir, MARKER));
             m.write(android.text.TextUtils.join("\n", installed).getBytes("UTF-8"));
             m.close();
-            p.step("The " + name + " compact voices are ready");
+            p.step(name + " compact voices installed");
             return installed;
         } catch (JSONException e) {
             throw new IOException("bad recipe: " + e.getMessage());

@@ -65,7 +65,7 @@ final class GitHub {
 
     /** No keys, or GitHub wouldn't renew them. */
     static final class SignedOut extends Exception {
-        SignedOut() { super("You're not signed in to GitHub any more. Sign in again to publish."); }
+        SignedOut() { super("You are signed out of GitHub. Sign in again to publish."); }
     }
 
     // ---------------------------------------------------------------- where
@@ -182,7 +182,7 @@ final class GitHub {
             }
             return new Response(code, b.toByteArray());
         } catch (IOException e) {
-            throw new Failure(0, "GitHub couldn't be reached (" + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()) + ").");
+            throw new Failure(0, "Couldn't connect to GitHub (" + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()) + ").");
         } finally {
             if (c != null) c.disconnect();
         }
@@ -318,7 +318,7 @@ final class GitHub {
         JSONObject o = r.json();
         if (r.code != 200 || o.optString("device_code", "").isEmpty() || o.optString("user_code", "").isEmpty()) {
             String m = o.optString("error_description", r.message());
-            throw new Failure(r.code, "GitHub answered " + r.code + (m.isEmpty() ? "" : ": " + m));
+            throw new Failure(r.code, "GitHub error " + r.code + (m.isEmpty() ? "" : ": " + m));
         }
         DeviceCode d = new DeviceCode();
         d.deviceCode = o.optString("device_code");
@@ -362,15 +362,15 @@ final class GitHub {
                 interval = o.optInt("interval", interval + 5);
                 continue;
             }
-            if (err.equals("expired_token")) throw new Failure(0, "The code expired before it was entered. Try signing in again.");
-            if (err.equals("access_denied")) throw new Failure(0, "Signing in was cancelled on GitHub.");
+            if (err.equals("expired_token")) throw new Failure(0, "The code expired. Sign in again.");
+            if (err.equals("access_denied")) throw new Failure(0, "Sign-in was cancelled on GitHub.");
             if (r.code != 200 && err.isEmpty()) {
                 if (r.code >= 500) continue;  // GitHub having a moment: it still has the code
-                throw new Failure(r.code, "GitHub answered " + r.code);
+                throw new Failure(r.code, "GitHub error " + r.code);
             }
             throw new Failure(0, o.optString("error_description", err));
         }
-        throw new Failure(0, "The code expired before it was entered. Try signing in again.");
+        throw new Failure(0, "The code expired. Sign in again.");
     }
 
     /** Stores a token answer (sign-in or refresh) with the account's name. */
@@ -384,7 +384,7 @@ final class GitHub {
             try {
                 Response r = request("GET", api(c) + "/user", null, null, t.access, null);
                 String l = r.json().optString("login", "");
-                if (r.code != 200 || l.isEmpty()) throw new Failure(r.code, "GitHub answered " + r.code + ": " + r.message());
+                if (r.code != 200 || l.isEmpty()) throw new Failure(r.code, "GitHub error " + r.code + ": " + r.message());
                 t.login = l;
             } catch (Failure f) {
                 if (f.status != 0 || attempt == 9) throw f;
@@ -413,7 +413,7 @@ final class GitHub {
                 "application/json");
         JSONObject o = r.json();
         if (!o.has("access_token")) {
-            if (r.code >= 500) throw new Failure(r.code, "GitHub answered " + r.code);
+            if (r.code >= 500) throw new Failure(r.code, "GitHub error " + r.code);
             saveTokens(c, null);
             throw new SignedOut();
         }
@@ -462,7 +462,7 @@ final class GitHub {
                 null, token, null);
         if (r.code == 401) return null;
         if (r.code == 404) return new Object[] {new ArrayList<String>(), null};
-        if (r.code != 200) throw new Failure(r.code, "GitHub answered " + r.code + ": " + r.message());
+        if (r.code != 200) throw new Failure(r.code, "GitHub error " + r.code + ": " + r.message());
         JSONObject o = r.json();
         String sha = o.optString("sha", null);
         String content = o.optString("content", "");
@@ -471,7 +471,7 @@ final class GitHub {
             text = new String(Base64.decode(content.replace("\n", ""), Base64.DEFAULT), UTF8);
         } else {  // over 1 MB: the API leaves the content out
             Response raw = request("GET", o.optString("download_url"), null, null, token, "application/vnd.github.raw");
-            if (raw.code != 200) throw new Failure(raw.code, "GitHub answered " + raw.code);
+            if (raw.code != 200) throw new Failure(raw.code, "GitHub error " + raw.code);
             text = new String(raw.body, UTF8);
         }
         return new Object[] {DictionaryStore.splitLines(text), sha};
@@ -498,7 +498,7 @@ final class GitHub {
             case 403: case 404: return FORBIDDEN;
             case 422: if (r.message().toLowerCase(java.util.Locale.ROOT).contains("sha")) return CONFLICT;
             // fall through
-            default: throw new Failure(r.code, "GitHub answered " + r.code + ": " + r.message());
+            default: throw new Failure(r.code, "GitHub error " + r.code + ": " + r.message());
         }
     }
 
@@ -552,7 +552,7 @@ final class GitHub {
                             break;
                         default:  // FORBIDDEN
                             if (fork == null && summary.files.isEmpty()) return new Result(NEEDS_FORK, null, null, null);
-                            throw new Failure(403, "GitHub doesn't let you write to " + target + ".");
+                            throw new Failure(403, "No permission to write to " + target + ".");
                     }
                 }
                 if (!finished) throw new Failure(409, name + " kept changing on GitHub; try again.");
@@ -598,7 +598,7 @@ final class GitHub {
             if (r.code == 403 || r.code == 404) return new Result(NEEDS_INSTALL, null, null, null);
             String full = r.json().optString("full_name", "");
             if ((r.code != 202 && r.code != 200) || full.isEmpty()) {
-                throw new Failure(r.code, "GitHub answered " + r.code + ": " + r.message());
+                throw new Failure(r.code, "GitHub error " + r.code + ": " + r.message());
             }
             for (int i = 0; i < 30; i++) {  // forking happens in the background
                 t = tokens(c, false);
@@ -611,7 +611,7 @@ final class GitHub {
                 }
                 Thread.sleep(2000);
             }
-            return new Result(FAILED, null, null, "GitHub is still making your copy. Try publishing again in a minute.");
+            return new Result(FAILED, null, null, "GitHub is still creating your fork. Try publishing again in a minute.");
         } catch (Failure | SignedOut e) {
             return new Result(FAILED, null, null, e.getMessage());
         } catch (InterruptedException e) {
