@@ -29,7 +29,7 @@ TalkBack reads it its own way.
    voices appear in their languages once their engine is imported; tap one
    to download it, tap again to stop.
 3. **A voice's page**: hear it with your own text and speed, choose whether
-   TalkBack and other apps see it ("Use as a system voice"), make it the
+   TalkBack and other apps see it ("System voice"), make it the
    voice for its language, or remove it.
 4. Set Classic Voices as the preferred engine in Android's text-to-speech
    settings (Settings tab, **Open text-to-speech settings**).
@@ -46,7 +46,7 @@ code, recompiled from your own firmware into native code, is several times
 faster and bit-identical.
 
 The app builds it on the phone, by itself, after each firmware import (and
-when it opens, for firmware imported before): **Speed up the voices** shows
+when it opens, for firmware imported before): **Fast code** shows
 it and its progress bar, and has a Stop button. It downloads the free
 [Zig](https://ziglang.org) C compiler from ziglang.org (about 53 MB, checked
 against the SHA-256 ziglang.org publishes) and deletes it when it's done; it
@@ -66,7 +66,7 @@ classicvoices-data android-pack --ndk ~/android-ndk-r30
 
 (`classicvoices-data` is the Linux tool, see [../linux/README.md](../linux/README.md);
 it runs on a Mac too), copy `ClassicVoices-android-fast-code.zip` to the
-phone, and import it with **Speed up the voices**, **Import a data pack (.zip)**.
+phone, and import it with **Fast code**, **Import data pack (.zip)**.
 Fast code is derived from Apple's code, so it never ships with the app: what
 the phone builds stays on it.
 

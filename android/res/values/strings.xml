@@ -70,7 +70,7 @@
     <string name="voice_version">Version: %1$s</string>
     <string name="voice_language">Language: %1$s</string>
     <string name="voice_type">Type: %1$s</string>
-    <string name="try_it">Test</string>
+    <string name="try_it">Preview</string>
     <string name="text_to_speak">Text</string>
     <string name="speaking_rate">Rate</string>
     <string name="speak">Speak</string>
@@ -154,7 +154,7 @@
     <string name="setting_steady_pauses_explained">The voices shorten pauses at faster rates, so at high rates a pause requested by TalkBack or an app is almost inaudible. When on, pauses keep the same length at any rate.</string>
     <string name="setting_spelling_pauses">Spelling pauses</string>
     <string name="setting_spelling_pauses_explained">The voices pause before, between and after spelled letters. When off, spelling is as fast as other speech. iOS 3 and 4 voices always pause.</string>
-    <string name="setting_spell_lowercase">No “capital” when spelling</string>
+    <string name="setting_spell_lowercase">Spell capitals as lowercase</string>
     <string name="setting_spell_lowercase_explained">Capital letters are spelled the same as lowercase letters, without “capital” before them. TalkBack can still indicate capitals with its own setting.</string>
     <string name="setting_dev_builds">Development builds</string>
     <string name="setting_dev_builds_explained">When off, Classic Voices updates to each release. When on, it updates to development builds, which are newer but less tested, and checks for them every hour when the app is opened.</string>
