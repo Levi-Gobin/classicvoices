@@ -239,10 +239,10 @@ def steps():
             check("key file has the CVP1 marker", f.read(4) == b"CVP1")
     check("not in the data folder", not os.path.exists(os.path.join(data, "github.dat")))
     check("signed in as tester", de.cv_gh.login(data) == ME)
-    check("fork offered", asks == ["Publish to your own copy?"])
+    check("fork offered", asks == ["Publish to Fork?"])
     check("published message", ok and boxes[-1][0] == "Dictionaries Published")
     print("     ", boxes[-1] if boxes else None)
-    check("says it went to the copy", bool(boxes) and "Published to your copy, tester/dicts." in boxes[-1][1])
+    check("says it went to the copy", bool(boxes) and "Published to your fork, tester/dicts." in boxes[-1][1])
     fork = repos.get("tester/dicts", {}).get("en.dic", "")
     check("the copy has the changes",
           fork == "colour\tkolor\t0\t2\nfibre\tfiber\t0\t2\nyoutu.be\tyou tube\t0\t0\n")
@@ -251,7 +251,7 @@ def steps():
     # publishing again: the copy has them
     ok = run_publish()
     check("again: nothing to publish to the copy", ok and boxes[-1] == (
-        "Nothing to Publish", "Your copy, tester/dicts, has all your changes already."))
+        "Nothing to Publish", "Your fork, tester/dicts, already has all your changes."))
 
     # 2. The API, to a repository the person can write to: the fetched copy updated, Mine tidied.
     repos["tester/own"] = {"en.dic": BASEFILE}

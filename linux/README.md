@@ -94,7 +94,7 @@ classicvoices-data android-pack --ndk ~/android-ndk-r30 -o ClassicVoices-android
 ```
 
 builds 64- and 32-bit ARM libraries for every imported engine (`--abi` picks
-others) into a data pack: copy it to the phone and use **Import a data pack**
+others) into a data pack: copy it to the phone and use **Import data pack**
 in the app.
 
 ## Settings

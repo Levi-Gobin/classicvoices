@@ -13,12 +13,12 @@ progress bar output, Orca's progress bar updates).
 
 What the phone and Mac apps get built in, this app gets for you:
 
-- **Get the firmware**: streams the speech files out of Apple's iPhone
+- **Import firmware**: streams the speech files out of Apple's iPhone
   firmware (only the root filesystem, copying out just the engines and
   voices), or reads a firmware file or extracted folder you have. Each
   version says which firmware it needs: Lion's voices need iOS 5 and 6, for
   example.
-- **Speed up the voices**: the fast engine code, built from your firmware on
+- **Fast code**: the fast engine code, built from your firmware on
   this computer, by itself after each firmware import (and when the app
   opens, for firmware imported before). It's bit-identical to the slow
   interpreter, and starts speaking several times sooner. Windows downloads

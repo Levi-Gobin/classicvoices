@@ -74,7 +74,7 @@ def _lib_paths():
                  os.path.dirname(HERE)):
         if os.path.isdir(os.path.join(cand, "_classicvoices")):
             return os.path.realpath(cand)
-    raise SystemExit("Classic Voices: its _classicvoices library is missing")
+    raise SystemExit("Classic Voices: the _classicvoices library is missing")
 
 
 sys.path.insert(0, _lib_paths())
@@ -156,7 +156,7 @@ def open_folder(path):
 
 # The settings the engines read, named as they read them, and the app's own:
 # FastCodeAuto is turned off when a fast-code build fails or is stopped, so it
-# then starts only from the Speed up the voices page. NewerPronunciation adds
+# then starts only from the Fast code page. NewerPronunciation adds
 # Apple's later pronunciation packs (<data>/Pronunciation/<language>).
 # AppleTone rolls off the top of the band as iPhone and Mac playback does
 # (vxs_set_apple_tone); Windows and Linux keep it, which sounds brighter.
@@ -421,7 +421,7 @@ class CliPlayer(Player):
         self.stop()
         say, sink = self._say(), self._sink()
         if not say or not sink:
-            raise OSError("needs classicvoices-say and pw-play, paplay or aplay")
+            raise OSError("requires classicvoices-say and pw-play, paplay or aplay")
         args = [say, "-v", key, "-r", str(int(rate)), "-o", "-"]
         if not get_setting("PronunciationRules"):
             args.append("-n")
@@ -603,10 +603,10 @@ def update_system_voices(wait=True):
     Dispatcher's module rescans by itself. Returns (ok, message)."""
     if not IS_WIN:
         if not speechd_module_installed():
-            return False, "The Speech Dispatcher module isn't installed."
-        return True, "Speech Dispatcher sees the change by itself."
+            return False, "The Speech Dispatcher module is not installed."
+        return True, "Speech Dispatcher detects the change automatically."
     if not sapi_dlls():
-        return False, "The voices for Windows programs aren't installed with this copy of the app."
+        return False, "Voices for Windows programs are not included in this copy of Classic Voices."
 
     class SHELLEXECUTEINFO(ctypes.Structure):
         _fields_ = [("cbSize", ctypes.c_uint), ("fMask", ctypes.c_ulong), ("hwnd", ctypes.c_void_p),
@@ -627,7 +627,7 @@ def update_system_voices(wait=True):
     sei.lpDirectory = os.path.dirname(HERE)
     sei.nShow = 0
     if not ctypes.windll.shell32.ShellExecuteExW(ctypes.byref(sei)):
-        return False, "Windows didn't allow it (administrator permission is needed)."
+        return False, "Administrator permission is required to register the voices."
     if wait and sei.hProcess:
         ctypes.windll.kernel32.WaitForSingleObject(ctypes.c_void_p(sei.hProcess), 0xFFFFFFFF)
         code = ctypes.c_ulong()

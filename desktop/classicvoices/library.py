@@ -482,7 +482,7 @@ class Library:
     def start_fast_code(self):
         """Builds fast code for imported firmware that has none or an older
         version's (after an update), unless a build failed or was stopped
-        (then the Speed up the voices page starts it)."""
+        (then the Fast code page starts it)."""
         system.remove_old_fast_code()
         if system.recompiler() and system.get_setting("FastCodeAuto") and self.fast_code_missing():
             self.build_fast_code(None)
@@ -500,7 +500,7 @@ class Library:
                     job.progress(message and "%s (%s, %d of %d)" % (message, FIRMWARE_NAMES.get(b, b), i + 1, len(todo)),
                                  fraction)
                 system.build_fast_code(b, cc, step)
-        self._queue(Job("fast", "fast", "Fast engine code", 0, run))
+        self._queue(Job("fast", "fast", "Fast code", 0, run))
 
     def get_pronunciation(self):
         """Apple's newer pronunciation packs (about 5 MB), unless they're here."""

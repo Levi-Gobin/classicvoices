@@ -49,7 +49,7 @@ def main():
                     ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.dll"))
     for name in ("cvengine64.dll", "cvengine32.dll", "cvengine_arm64ec.dll"):  # lib.load picks one
         shutil.copy(os.path.join(ROOT, "build", "nvda", name), os.path.join(stage, "lib", "_classicvoices"))
-    # the recompiler, for "Speed up the voices"
+    # the recompiler, for the Fast code page
     os.makedirs(os.path.join(stage, "tools"))
     shutil.copy(os.path.join(ROOT, "tools", "recomp.py"), os.path.join(stage, "tools"))
     shutil.copytree(os.path.join(ROOT, "tools", "profiles"), os.path.join(stage, "tools", "profiles"),

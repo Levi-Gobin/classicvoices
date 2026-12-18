@@ -4,21 +4,21 @@
 Nothing of Apple's comes with Classic Voices. This tool takes the speech
 engines and voices out of iPhone firmware (from your own copy, or streamed
 from Apple's servers on request), downloads the enhanced iOS voices, iOS 7's
-Siri voices and the Mac OS X voices from Apple, builds the optional fast engine code with your
+Siri voices and the Mac OS X voices from Apple, builds optional fast code with your
 compiler, and installs the Speech Dispatcher module.
 
   classicvoices-data status
   classicvoices-data firmware                  which firmware is needed, Apple's links
   classicvoices-data import FILE.ipsw ...      import firmware you have
-  classicvoices-data import ios6 ios3 ...      stream it from Apple (only the root
+  classicvoices-data import ios6 ios3 ...      stream firmware from Apple (only the root
                                                filesystem is kept, temporarily)
   classicvoices-data import all
   classicvoices-data voices                    voices you can download now
   classicvoices-data download WHAT ...         e.g. "enhanced en-US", Karen, Aaron, all-enhanced, all-siri
-  classicvoices-data native [ios6 ...]         build fast engine code (needs clang)
+  classicvoices-data native [ios6 ...]         build fast code (requires clang)
   classicvoices-data android-pack [--ndk DIR] [--abi arm64-v8a,armeabi-v7a] [-o pack.zip] [ios6 ...]
                                                the same for an Android phone, as a data pack
-                                               for the app's "Import a data pack" (needs the NDK)
+                                               for the app's "Import data pack" (requires the NDK)
   classicvoices-data languages [all | de fr ...]  the languages imports take and downloads offer
   classicvoices-data remove-language de ...    every voice of a language (imports leave it out)
   classicvoices-data pronunciation [on|off]    Apple's newer pronunciation rules: download
@@ -27,7 +27,7 @@ compiler, and installs the Speech Dispatcher module.
 
 Data lives in $CLASSICVOICES_DATA, else $XDG_DATA_HOME/classicvoices
 (~/.local/share/classicvoices): Voices/, Downloads/, Native/<arch>/.
-MacinTalk (Fred, Victoria, Alex ...) is Panthera Speech's job:
+MacinTalk voices (Fred, Victoria, Alex ...) are provided by Panthera Speech:
 https://github.com/tgeczy/panthera-speech
 """
 import os
@@ -115,7 +115,7 @@ def cmd_status(_args):
     except SystemExit:  # no recompiler here: nothing can rebuild it
         rc = None
     old = [b for b in nat if rc and not fastcode.up_to_date(NATIVE, b, rc)]
-    print("Fast engine code (%s): %s" % (arch(), ", ".join(nat) if nat else "none (run: classicvoices-data native)"))
+    print("Fast code (%s): %s" % (arch(), ", ".join(nat) if nat else "none (run: classicvoices-data native)"))
     if old:
         print("  built by an older version, slower (run: classicvoices-data native): %s" % ", ".join(old))
     mod = os.path.join(os.path.expanduser("~"), ".local", "libexec", "speech-dispatcher-modules", "sd_classicvoices")
@@ -133,7 +133,7 @@ def cmd_firmware(_args):
 
 def cmd_import(args):
     if not args:
-        sys.exit("import what? an .ipsw file, a build (ios3 ios4 ios5 ios6 ios70 ios7 ios10) or all")
+        sys.exit("specify what to import: an .ipsw file, a build (ios3 ios4 ios5 ios6 ios70 ios7 ios10) or all")
     if args == ["all"]:
         args = list(FIRMWARE)
     os.makedirs(VOICES, exist_ok=True)
@@ -183,14 +183,14 @@ def cmd_voices(_args):
     av = _available()
     later = download.needing(VOICES, DOWNLOADS)
     if not av and not later:
-        print("Nothing to download: everything is installed.")
+        print("All voices are installed.")
         return
     for kind, entry, label, size in av:
         print("%-60s %5d MB" % (label, size >> 20))
     if av:
         print("\nDownload with: classicvoices-data download \"<name or language>\" ... (or all-enhanced, all-mac, all-compacts, all-siri)")
     if later:
-        print("\nThese need firmware first (classicvoices-data import <build>):")
+        print("\nThese require firmware first (classicvoices-data import <build>):")
         for kind, entry, label, size, needs in later:
             print("%-60s %5d MB, requires %s" % (label, size >> 20, _firmware_names(needs)))
 
@@ -426,8 +426,8 @@ def cmd_android_pack(args):
                 p = os.path.join(base, f)
                 z.write(p, os.path.relpath(p, stage))
     shutil.rmtree(stage, ignore_errors=True)
-    print("built %s (%.1f MB). It is derived from Apple's code: keep it for your own phone.\n"
-          "On the phone: Classic Voices, Import a data pack (.zip)." % (out, os.path.getsize(out) / 1e6))
+    print("built %s (%.1f MB). It is derived from Apple's code; use it only on your own phone.\n"
+          "On the phone: Classic Voices, Import data pack (.zip)." % (out, os.path.getsize(out) / 1e6))
 
 
 def cmd_install_module(_args):
@@ -453,7 +453,7 @@ def cmd_install_module(_args):
               "      add this line to it:  AddModule \"classicvoices\" \"sd_classicvoices\" \"classicvoices.conf\"" % conf)
     # Speech Dispatcher restarts on demand; stop the running one so it sees the module
     subprocess.call(["pkill", "-u", str(os.getuid()), "-x", "speech-dispatcher"], stderr=subprocess.DEVNULL)
-    print("Speech Dispatcher will pick it up when it next starts. Try:\n"
+    print("Speech Dispatcher loads the module when it next starts. To test:\n"
           "  spd-say -o classicvoices \"Hello from Classic Voices\"\n"
           "  spd-say -o classicvoices -L     (lists the voices)\n"
           "In Orca: Preferences, Voice, Speech synthesizer: Classic Voices.")
@@ -504,7 +504,7 @@ def cmd_languages(args):
 
 def cmd_remove_language(args):
     if not args:
-        sys.exit("remove which language? e.g. classicvoices-data remove-language de")
+        sys.exit("specify a language to remove, e.g. classicvoices-data remove-language de")
     for a in args:
         gone = firmware.remove_language(VOICES, DOWNLOADS, a)
         print("%s: removed %d folder%s" % (a, len(gone), "" if len(gone) == 1 else "s"))

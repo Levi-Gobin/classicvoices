@@ -86,7 +86,7 @@ class Page:
     def field(self, label, value="", multiline=False):
         self._add(wx.StaticText(self._parent(), label=label))
         t = wx.TextCtrl(self._parent(), value=value, style=wx.TE_MULTILINE if multiline else 0)
-        t.SetName(label.rstrip(":"))
+        t.SetName(label.replace("&", "").rstrip(":"))
         return self._add(t)
 
     def check(self, label, value, handler):
@@ -98,7 +98,7 @@ class Page:
     def choice(self, label, options, selected, handler):
         self._add(wx.StaticText(self._parent(), label=label))
         c = wx.Choice(self._parent(), choices=[o[1] for o in options])
-        c.SetName(label.rstrip(":"))
+        c.SetName(label.replace("&", "").rstrip(":"))
         c.SetSelection(max(0, [o[0] for o in options].index(selected)) if selected in [o[0] for o in options] else 0)
         c.Bind(wx.EVT_CHOICE, lambda e: handler(options[c.GetSelection()][0]))
         return self._add(c, expand=False)
@@ -119,7 +119,7 @@ def job_gauge(p, job, name):
     p.gauge(name, lambda: job.percent or 0)
 
 
-JOB_VERB = {"download": "Downloading", "update": "Downloading", "firmware": "Getting", "fast": "Building", "pronunciation": "Downloading",
+JOB_VERB = {"download": "Downloading", "update": "Downloading", "firmware": "Importing", "fast": "Building", "pronunciation": "Downloading",
             "copy": "Copying"}
 
 
@@ -130,7 +130,7 @@ def other_jobs(p, jobs):
     if others:
         p.section("In progress")
         for j in others:
-            job_gauge(p, j, "%s %s" % (JOB_VERB.get(j.kind, "Working on"), j.label))
+            job_gauge(p, j, "%s %s" % (JOB_VERB.get(j.kind, "Processing"), j.label))
 
 
 def voice_label(lib, item):
@@ -142,10 +142,10 @@ def voice_label(lib, item):
     if item.state == "available":
         return "Download %s, %s" % (item.title, L.size_text(item.size))
     if item.state == "needs":
-        return "%s, requires the %s firmware" % (item.title, L.names_text(item.needs))
+        return "%s, requires %s firmware" % (item.title, L.names_text(item.needs))
     extra = []
     if item.state == "installed":
-        extra.append("using %s" % L.size_text(item.size))
+        extra.append("%s on disk" % L.size_text(item.size))
     if lib.is_hidden(item):
         extra.append("not a system voice")
     return item.title + (", " + ", ".join(extra) if extra else "")
@@ -176,12 +176,12 @@ class Browser(wx.Panel):
         # version) and out of the list.
         self.head = wx.Panel(self)
         head = wx.BoxSizer(wx.VERTICAL)
-        head.Add(wx.StaticText(self.head, label="Search all voices:"), 0, wx.ALL, 4)
+        head.Add(wx.StaticText(self.head, label="&Search:"), 0, wx.ALL, 4)
         self.search = wx.TextCtrl(self.head, value="", style=wx.TE_PROCESS_ENTER)
-        self.search.SetName("Search all voices")
+        self.search.SetName("Search")
         self.search.Bind(wx.EVT_TEXT_ENTER, lambda e: self._search(self.search.GetValue()))
         head.Add(self.search, 0, wx.EXPAND | wx.ALL, 4)
-        head.Add(wx.StaticText(self.head, label="Version:"), 0, wx.ALL, 4)
+        head.Add(wx.StaticText(self.head, label="&Version:"), 0, wx.ALL, 4)
         self.versions = wx.Choice(self.head)
         self.versions.SetName("Version")
         self.version_ids = []
@@ -240,8 +240,8 @@ class Browser(wx.Panel):
             return it.title if it else "Voice"
         if kind == "search":
             return "Search: %s" % route[1]
-        return {"diagnostics": "Diagnostics", "fast": "Speed up the voices", "firmware": "Get the voices",
-                "languages": "Voices for other languages", "wanted": "Languages to get"}[kind]
+        return {"diagnostics": "Diagnostics", "fast": "Fast code", "firmware": "Firmware",
+                "languages": "Language switching", "wanted": "Languages"}[kind]
 
     def update_live(self):
         """A progress tick: new values on the progress bars, new labels on the
@@ -293,7 +293,7 @@ class Browser(wx.Panel):
         crumbs = [self.tab_name, "%s (%s)" % (v.name, v.number) if v else "All versions"] + \
             [self.title(r) for r in self.stack]
         self.where.SetLabel(" › ".join(crumbs))
-        self.where.SetName("Current location: " + ", ".join(crumbs))
+        self.where.SetName("Location: " + ", ".join(crumbs))
         self.Layout()
         target = next((c for c, k in page.keyed if k == key), None) if key else None
         if target is None and focus:
@@ -327,16 +327,16 @@ class Browser(wx.Panel):
         shown = [v for v in versions if self.version in ("all", v.id)]
         missing = [v for v in shown if not lib.firmware_ready(v)]
         if missing:
-            p.section("Get the voices")
+            p.section("Firmware")
             for v in missing:
-                p.text("%s voices need Apple's %s firmware, which Classic Voices takes them from."
+                p.text("%s voices require Apple's %s firmware."
                        % (v.name + ("'" if v.name.endswith("s") else "'s"),
                           L.names_text(lib.firmware_missing(v)) or "files"))
-            p.button("Get the firmware…", lambda: self.open(("firmware",)))
+            p.button("Import firmware…", lambda: self.open(("firmware",)))
         items = lib.visible(self.platform, None if self.version == "all" else self.version)
         failed = [(a, b) for a, b in lib.errors]
         if failed:
-            p.section("Problems")
+            p.section("Errors")
             for label, err in failed:
                 p.text("%s: %s" % (label, err))
             p.button("Dismiss", lambda: (lib.dismiss_errors(), self.render()))
@@ -349,9 +349,9 @@ class Browser(wx.Panel):
                          lambda c=code: self.open(("language", c)))
         p.section("More")
         if not missing:
-            p.button("Get the firmware…", lambda: self.open(("firmware",)))
-        p.button("Voices for other languages", lambda: self.open(("languages",)))
-        p.button("Speed up the voices", lambda: self.open(("fast",)))
+            p.button("Import firmware…", lambda: self.open(("firmware",)))
+        p.button("Language switching", lambda: self.open(("languages",)))
+        p.button("Fast code", lambda: self.open(("fast",)))
         p.button("Diagnostics", lambda: self.open(("diagnostics",)))
 
     def _search(self, q):
@@ -401,14 +401,14 @@ class Browser(wx.Panel):
                 and languages.choice_language(i.language) == lang]
         if here:
             p.section("Remove")
-            p.button("Remove every %s voice (%d)" % (L.language_name(lang), len(here)),
+            p.button("Remove all %s voices (%d)" % (L.language_name(lang), len(here)),
                      lambda: self.frame.remove_language(lang, len(here)))
 
     def wanted_page(self, p, _route):
         from _classicvoices import firmware
-        p.text("The languages Classic Voices takes from Apple's firmware and offers to download. Voices of a "
-               "language you turn off stay until you remove them (on the language's page); turning one back on "
-               "brings its voices with the next firmware you get.")
+        p.text("Classic Voices imports the voices of the selected languages from Apple's firmware and offers them "
+               "for download. Turning off a language does not remove its installed voices; remove them on the "
+               "language's page. A language turned back on gets its voices with the next firmware import.")
         wanted = self.lib.wanted_languages()
         p.section("Languages")
         for lang in sorted(firmware.ALL_LANGUAGES, key=L.language_name):
@@ -419,41 +419,40 @@ class Browser(wx.Panel):
         found = self.lib.search(route[1])
         if not found:
             p.text("No voices match “%s”." % route[1])
-        self._voice_buttons(p, found, True, "Found %d" % len(found))
+        self._voice_buttons(p, found, True, "%d found" % len(found))
 
     def voice_page(self, p, route):
         it = self.lib.item(route[1])
         if not it:
-            p.text("This voice isn't here any more.")
+            p.text("This voice is no longer installed.")
             return
         frame = self.frame
         p.section("%s, %s" % (it.title, it.version.name))
         p.text("%s, %s voice, %s (%s %s)" % (it.name, it.kind, L.language_name(it.language), it.version.name,
                                              it.version.number))
-        text = p.field("Text to speak:", L.sample_text(it.language, it.name))
+        text = p.field("Te&xt:", L.sample_text(it.language, it.name))
         # a list, not a slider: a screen reader reads a slider as a percentage of its range
-        p.choice("Speaking rate:", [(r, "%d%%" % r) for r in (50, 75, 100, 125, 150, 175, 200, 250, 300, 400)],
+        p.choice("&Rate:", [(r, "%d%%" % r) for r in (50, 75, 100, 125, 150, 175, 200, 250, 300, 400)],
                  frame.rate, lambda v: setattr(frame, "rate", v))
         p.button("&Speak", lambda: frame.speak(it, text.GetValue(), frame.rate))
         p.button("S&top", frame.stop_speaking)
-        p.check("Use as a system voice (for %s)" % ("Windows programs and NVDA" if system.IS_WIN
-                                                    else "Speech Dispatcher and Orca"),
-                not self.lib.is_hidden(it), lambda on: frame.set_system_voice(it, on))
+        p.check("System voice", not self.lib.is_hidden(it), lambda on: frame.set_system_voice(it, on))
+        p.text("When on, %s can use this voice." % ("Windows programs and NVDA" if system.IS_WIN
+                                                   else "Speech Dispatcher and Orca"))
         if it.removable:
-            p.button("Remove this voice (%s)" % L.size_text(it.size), lambda: frame.remove(it))
+            p.button("Remove voice (%s)" % L.size_text(it.size), lambda: frame.remove(it))
             compact = self.lib.item(it.id + "Compact") if it.version.platform == "mac" and it.kind == "premium" else None
             if compact:
-                p.button("Remove the premium voice, keep %s (frees %s)" % (compact.title, L.size_text(it.size)),
+                p.button("Remove premium voice only (%s)" % L.size_text(it.size),
                          lambda: frame.remove_premium(it))
         if it.state in ("builtin", "installed") and not self.lib.is_hidden(it):
             self._language_rows(p, it)
 
     def languages_page(self, p, _route):
-        p.text("When a screen reader switches language in the middle of what it reads (NVDA's automatic language "
-               "switching, SSML in SAPI programs, Orca), the voice reading hands that part to a voice of the other "
-               "language: by default the one nearest it, from the same release where there is one. Choose a voice "
-               "here to use for a language whichever voice is reading; each voice's page can choose differently "
-               "for that voice.")
+        p.text("When a screen reader switches language while reading (NVDA's automatic language switching, SSML "
+               "in SAPI programs, Orca), text in the other language is read by a voice of that language. By "
+               "default this is the closest voice, from the same release where available. A voice chosen here "
+               "for a language applies to all voices; each voice's page can set a different voice for that voice.")
         self._language_rows(p, None)
 
     def _language_rows(self, p, voice):
@@ -473,35 +472,35 @@ class Browser(wx.Panel):
         if voice:
             p.section("Other languages")
         if not langs:
-            p.text("There are no voices for other languages yet.")
+            p.text("No voices for other languages are installed.")
             return
         if voice:
-            p.text("When %s reads text in another language, it hands it to these voices." % voice.name)
+            p.text("While %s is reading, text in these languages is read by the voices chosen below." % voice.name)
         names = {i.id: "%s, %s" % (i.title, i.version.name) for i in here}
         choices = languages.load(system.data_root())
         # "-": the voice reading keeps reading it; "*" as the language: every language
         every = {l: k for l, k in choices.get("*", {}).items() if k in names or k == "-"}
         mine = {l: k for l, k in choices.get(voice.id, {}).items() if k in names or k == "-"} if voice else every
         every_off = every.get("*") == "-"
-        keep = "Keep the voice reading"
+        keep = "Current voice"
 
         def switch(on):
             languages.set_choice(system.data_root(), "*", None if on else "-", voice.id if voice else None)
             self.render(keep=True)
         if voice and every_off:
-            p.text("Switching voices when the text changes language is off for every voice (on the Languages "
-                   "page); a voice chosen below for a language still reads it.")
+            p.text("Automatic language switching is off for all voices (on the Language switching page). A "
+                   "voice chosen below for a language is still used.")
         else:
-            p.check("Switch voices when the text changes language" + (" (while %s reads)" % voice.name if voice else ""),
+            p.check("Automatic language switching",
                     mine.get("*") != "-", switch)
         auto = self.frame.auto_voices(voice.id) if voice else {}
         for lang in langs:
             if not voice:
-                first = "Off: keep the voice reading" if every_off else "Automatic: the voice nearest the one reading"
+                first = "Off (current voice)" if every_off else "Automatic"
             elif lang in every or every_off:
-                first = "As for every voice: " + (keep if every.get(lang, "-") == "-" else names[every[lang]])
+                first = "Default (%s)" % ("current voice" if every.get(lang, "-") == "-" else names[every[lang]])
             else:
-                first = "Automatic: " + names.get(auto.get(lang), "none")
+                first = "Automatic (%s)" % names.get(auto.get(lang), "none")
             opts = [("", first), ("-", keep)] + [(i.id, names[i.id]) for i in sorted(by[lang], key=lambda i: (
                 [v.id for v in L.VERSIONS].index(i.version.id), i.name.lower(), i.kind))]
             p.choice(L.language_name(lang) + ":", opts, mine.get(lang, ""),
@@ -517,32 +516,32 @@ class Browser(wx.Panel):
                 for k in [L.suggested(f)] + (["ios7"] if f == L.IOS7 and lib.firmware_imported("ios7") else []):
                     if k not in needed:
                         needed.append(k)
-        p.text("Classic Voices takes the voices out of Apple's iPhone firmware: each firmware only for its "
-               "speech files. It can stream them from Apple, or read a firmware (.ipsw) file you have.")
+        p.text("Classic Voices extracts the voices from Apple's iPhone firmware; only the speech files are used. "
+               "It can stream the firmware from Apple or import a firmware (.ipsw) file.")
         p.section("From Apple")
         from _classicvoices import remote
 
         def label(f):
             job = lib.job_for("fw:" + f)
             if job:
-                return "Stop getting %s, %s" % (L.FIRMWARE_NAMES[f], job.message)
+                return "Stop importing %s, %s" % (L.FIRMWARE_NAMES[f], job.message)
             if lib.firmware_imported(f):
-                return "%s: imported. Get it again" % L.FIRMWARE_NAMES[f]
-            return "Get %s from Apple (streams about %s), for %s" % (
-                L.FIRMWARE_NAMES[f], L.size_text(remote.FIRMWARE[f][2]), remote.PURPOSE[f])
+                return "Import %s again" % L.FIRMWARE_NAMES[f]
+            return "Import %s from Apple (about %s)" % (L.FIRMWARE_NAMES[f], L.size_text(remote.FIRMWARE[f][2]))
         for f in needed:
+            p.text("%s: %s." % (L.FIRMWARE_NAMES[f], remote.PURPOSE[f][0].upper() + remote.PURPOSE[f][1:]))
             p.button("", lambda f=f: lib.import_firmware(f), live=lambda f=f: label(f), key="fw:" + f)
             job = lib.job_for("fw:" + f)
             if job:
-                job_gauge(p, job, "Getting " + L.FIRMWARE_NAMES[f])
+                job_gauge(p, job, "Importing " + L.FIRMWARE_NAMES[f])
         wanted = lib.wanted_languages()
         from _classicvoices import firmware as fw
         p.section("Languages")
-        p.button("Languages to get: %s" % ("all" if wanted is None else "%d of %d" % (len(wanted), len(fw.ALL_LANGUAGES))),
+        p.button("Languages (%s)" % ("all" if wanted is None else "%d of %d" % (len(wanted), len(fw.ALL_LANGUAGES))),
                  lambda: self.open(("wanted",)))
         p.section("From a file")
-        p.button("Import a firmware file (.ipsw)…", self.frame.import_ipsw)
-        p.button("Import an extracted firmware folder…", self.frame.import_folder)
+        p.button("Import firmware file (.ipsw)…", self.frame.import_ipsw)
+        p.button("Import extracted firmware folder…", self.frame.import_folder)
         for j in [j for j in lib.jobs if j.key.startswith("file:")]:
             p.button("", lambda j=j: lib.cancel(j.key), live=lambda j=j: "Stop importing %s, %s" % (j.label, j.message),
                      key=j.key)
@@ -550,21 +549,22 @@ class Browser(wx.Panel):
 
     def fast_page(self, p, _route):
         lib = self.lib
-        p.text("On their own, the engines run on an emulated iPhone processor. Fast code is that same engine "
-               "translated into this computer's own code, from your own firmware: it sounds identical and starts "
-               "speaking several times sooner. Classic Voices builds it by itself after each firmware import. "
-               "It takes a few minutes per firmware" +
-               ((", and the first time it downloads the free llvm-mingw C compiler from GitHub (186 MB)."
+        p.text("Without fast code, the speech engines run on an emulated iPhone processor. Fast code is the same "
+               "engine translated into native code for this computer, built from your firmware. It sounds "
+               "identical and starts speaking several times faster. Classic Voices builds it automatically after "
+               "each firmware import. Building takes a few minutes per firmware" +
+               (("; the first build downloads the free llvm-mingw C compiler from GitHub (186 MB)."
                  if system.arm_windows() else
-                 ", and the first time it downloads the free Zig C compiler from ziglang.org (about 100 MB).")
-                if system.IS_WIN else ", with your clang, or the Zig C compiler it downloads (about 55 MB)."))
+                 "; the first build downloads the free Zig C compiler from ziglang.org (about 100 MB).")
+                if system.IS_WIN else " and uses clang if installed, otherwise the Zig C compiler, which is "
+                "downloaded (about 55 MB)."))
         imported = [f for f in L.FIRMWARE_NAMES if lib.firmware_imported(f)]
         p.section("Fast code")
         if not imported:
             p.text("Import firmware first.")
         for f in imported:
-            p.text("%s: %s" % (L.FIRMWARE_NAMES[f], "fast code ready" if lib.fast_code_current(f)
-                               else "fast code from an older version" if lib.fast_code(f) else "no fast code yet"))
+            p.text("%s: %s" % (L.FIRMWARE_NAMES[f], "ready" if lib.fast_code_current(f)
+                               else "built by an older version" if lib.fast_code(f) else "not built"))
         job = lib.job_for("fast")
         if job:
             p.button("", lambda: lib.cancel("fast"), live=lambda: "Stop building, %s" % job.message, key="fast")
@@ -572,14 +572,14 @@ class Browser(wx.Panel):
         elif imported and system.recompiler():
             todo = [f for f in imported if not lib.fast_code_current(f)]
             if todo and all(lib.fast_code(f) for f in todo):
-                p.button("Update the fast code",
+                p.button("Update fast code",
                          lambda: (system.set_setting("FastCodeAuto", True), lib.build_fast_code(None)))
             elif todo:
-                p.button("Build fast code for %s" % ("the new firmware" if len(todo) < len(imported)
-                                                     else "all imported firmware"),
+                p.button("Build fast code for %s" % ("new firmware" if len(todo) < len(imported)
+                                                     else "all firmware"),
                          lambda: (system.set_setting("FastCodeAuto", True), lib.build_fast_code(None)))
             else:
-                p.button("Build it again", lambda: lib.build_fast_code(imported))
+                p.button("Rebuild fast code", lambda: lib.build_fast_code(imported))
 
     def diagnostics_page(self, p, _route):
         report = L.diagnostics(self.lib)
@@ -591,7 +591,7 @@ class Browser(wx.Panel):
             if wx.TheClipboard.Open():
                 wx.TheClipboard.SetData(wx.TextDataObject(report))
                 wx.TheClipboard.Close()
-        p.button("&Copy the report", copy)
+        p.button("&Copy report", copy)
 
 
 class SettingsPanel(wx.ScrolledWindow):
@@ -636,60 +636,62 @@ class SettingsPanel(wx.ScrolledWindow):
         p.check("Newer pronunciation rules", system.get_setting("NewerPronunciation"), self.set_newer)
         p.check("Compact voice for pitch changes", system.get_setting("PitchFallback"),
                 lambda v: system.set_setting("PitchFallback", v))
-        p.check("Tone as on iPhone and Mac", system.get_setting("AppleTone"),
+        p.check("iPhone and Mac tone", system.get_setting("AppleTone"),
                 lambda v: system.set_setting("AppleTone", v))
-        p.check("Pauses keep their length at any rate", system.get_setting("SteadyPauses"),
+        p.check("Fixed pause length", system.get_setting("SteadyPauses"),
                 lambda v: system.set_setting("SteadyPauses", v))
-        p.check("Pauses when spelling", system.get_setting("SpellingPauses"),
+        p.check("Spelling pauses", system.get_setting("SpellingPauses"),
                 lambda v: system.set_setting("SpellingPauses", v))
-        p.check("Don\u2019t say \u201ccapital\u201d when spelling", system.get_setting("SpellLowercase"),
+        p.check("Lowercase spelling", system.get_setting("SpellLowercase"),
                 lambda v: system.set_setting("SpellLowercase", v))
-        p.check("Community pronunciation dictionaries", system.get_setting("CommunityDictionaries"),
+        p.check("Community dictionaries", system.get_setting("CommunityDictionaries"),
                 self.set_dictionaries)
-        p.button("Edit the pronunciation dictionaries...", self.frame.edit_dictionaries)
-        p.text("Apple’s rules are the text fixes each voice’s own iOS or Mac OS X release made "
-               "before the engine read it (“iOS”, “OS X” …). The newer rules add Apple’s later "
-               "pronunciation dictionary and rules to every voice; turning them on downloads them "
-               "from Apple (about 5 MB). Enhanced and premium voices can’t change their pitch; iOS "
-               "used the compact voice for those words, and so does Classic Voices unless this is off. "
-               "iPhone and Mac play the voices with their highest frequencies softened; "
-               + ("Windows" if system.IS_WIN else "Linux") + " keeps them, which sounds a little brighter. "
-               "Tone as on iPhone and Mac softens them the same way. "
-               "The voices shorten a pause the faster they speak; with Pauses keep their length on, "
-               "a pause your screen reader asks for (such as before a character’s phonetic) lasts "
-               "as long at any rate. Pauses when spelling makes the voices pause before, between and "
-               "after spelled letters, as they originally did (iOS 3 and 4 voices always do). "
-               "Don’t say “capital” spells capital letters like small ones (your screen reader can still "
-               "mark them its own way). "
-               "Community pronunciation dictionaries are fixes written by Classic Voices users for every "
-               "voice of a language (github.com/nicopn/classicvoices-dicts); turned on, the app fetches "
-               "them and checks for new ones every few hours while it runs. In Edit the pronunciation "
-               "dictionaries you add your own entries or change the community's (yours work even with the "
-               "community dictionaries off), try them with your voices, and publish them for everyone.")
+        p.button("Edit dictionaries...", self.frame.edit_dictionaries)
+        p.text("Apple’s pronunciation rules are the text corrections each voice’s iOS or Mac OS X release "
+               "applied before speaking (for example “iOS” and “OS X”). Newer pronunciation rules add Apple’s "
+               "later pronunciation dictionary and rules to every voice; turning them on downloads them from "
+               "Apple (about 5 MB). Enhanced and premium voices cannot change pitch; when Compact voice for "
+               "pitch changes is on, the compact voice speaks those words, as on iOS. "
+               "iPhone and Mac play the voices with the highest frequencies softened; "
+               + ("Windows" if system.IS_WIN else "Linux") + " keeps them, which sounds slightly brighter. "
+               "iPhone and Mac tone softens them the same way. "
+               "The voices shorten pauses as the rate increases; Fixed pause length keeps pauses requested "
+               "by the screen reader (such as before a character’s phonetic) the same length at any rate. "
+               "Spelling pauses adds pauses before, between and after spelled letters, as the original "
+               "voices did (iOS 3 and 4 voices always pause). "
+               "Lowercase spelling spells capital letters like lowercase letters, without saying “capital”; "
+               "the screen reader can still indicate capitals. "
+               "Community dictionaries are pronunciation corrections written by Classic Voices users for all "
+               "voices of a language (github.com/nicopn/classicvoices-dicts). When on, Classic Voices "
+               "downloads them and checks for updates every few hours while running. Edit dictionaries adds "
+               "your own entries or changes community entries (your entries work even when community "
+               "dictionaries are off), previews them with your voices, and publishes them.")
         if system.IS_WIN:
             p.section("Windows programs")
             n = system.system_voice_count()
-            p.text("%d voices are available to programs that use Windows’ speech (SAPI 5): JAWS, NVDA’s "
-                   "SAPI 5 option, Balabolka and others." % n)
-            p.button("Update the voices for Windows programs (asks for administrator permission)",
+            p.text("%d voices are available to programs that use SAPI 5, such as JAWS, NVDA (SAPI 5 "
+                   "synthesizer) and Balabolka. Updating the voices for Windows programs requires "
+                   "administrator permission." % n)
+            p.button("Update voices for Windows programs",
                      self.frame.update_system)
             nv = system.nvda_data_root()
             if nv and os.path.normcase(nv) != os.path.normcase(system.data_root()):
-                p.button("Copy the voices from the NVDA add-on", lambda: self.frame.lib.copy_from(nv))
+                p.button("Copy voices from NVDA add-on", lambda: self.frame.lib.copy_from(nv))
         else:
             p.section("Speech Dispatcher")
             p.text("The Speech Dispatcher module is %s." % (
-                "installed: Orca and other programs can use the voices" if system.speechd_module_installed()
-                else "not installed (run install.sh again)"))
+                "installed. Orca and other programs can use the voices" if system.speechd_module_installed()
+                else "not installed. To install it, run install.sh again"))
         p.section("Updates")
         from _classicvoices import update as cv_update
-        p.check("Development builds (the build of every change, not just the releases)",
+        p.check("Development builds",
                 cv_update.channel(system.data_root()) == "dev", self.set_dev_builds)
-        p.text("Off, Classic Voices updates to each release. On, it follows the development branch and updates "
-               "to every change, checking every hour while it runs: newer, but less tested.")
+        p.text("When off, Classic Voices updates to each release. When on, it updates to every change on the "
+               "development branch and checks every hour while running. Development builds are newer but less "
+               "tested.")
         p.section("Data")
-        p.text("The voices are in %s" % system.data_root())
-        p.button("Open the data folder", lambda: system.open_folder(system.data_root()))
+        p.text("Data folder: %s" % system.data_root())
+        p.button("Open data folder", lambda: system.open_folder(system.data_root()))
         p.finish()
         self.FitInside()
         self.Thaw()
@@ -762,7 +764,7 @@ class Frame(wx.Frame):
                 self.player = system.make_player()
             self.player.speak(key, text, self.rate, language, entries=entries, engine=engine)
         except Exception as e:
-            wx.MessageBox("Classic Voices can't play the voice here: %s" % e, APP, wx.OK | wx.ICON_ERROR, self)
+            wx.MessageBox("Cannot play the voice: %s" % e, APP, wx.OK | wx.ICON_ERROR, self)
 
     def on_key(self, e):
         """Ctrl+Tab / Ctrl+Shift+Tab change tabs everywhere (GTK's own keys
@@ -821,7 +823,7 @@ class Frame(wx.Frame):
         job = self.lib.jobs[0] if self.lib.jobs else None
         self.status.SetStatusText("%s%s" % (job.message, percent(job)) if job else "")
         while self.lib.finished:
-            self.status.SetStatusText("Done: " + self.lib.finished.pop(0))
+            self.status.SetStatusText("Completed: " + self.lib.finished.pop(0))
         if not progress and system.IS_WIN:
             wx.CallAfter(self.register_new_voices)
         if not progress and tab is self.settings:
@@ -846,7 +848,7 @@ class Frame(wx.Frame):
             self.last_voice = (item.id, item.language)
             self.player.speak(item.id, text, rate, item.language)
         except Exception as e:
-            wx.MessageBox("Classic Voices can't play the voice here: %s" % e, APP, wx.OK | wx.ICON_ERROR, self)
+            wx.MessageBox("Cannot play the voice: %s" % e, APP, wx.OK | wx.ICON_ERROR, self)
 
     def stop_speaking(self):
         if self.player:
@@ -862,8 +864,8 @@ class Frame(wx.Frame):
         """A voice whose firmware isn't here: offer to get it, then the voice."""
         from _classicvoices import remote
         size = sum(remote.FIRMWARE[k][2] for k in item.needs)
-        if wx.MessageBox("%s needs Apple's %s firmware, which isn't here yet. Get it from Apple now (streams "
-                         "about %s), then download %s (%s)?"
+        if wx.MessageBox("%s requires Apple's %s firmware, which is not imported. Import the firmware from "
+                         "Apple (about %s) and then download %s (%s)?"
                          % (item.title, L.names_text(item.needs), L.size_text(size), item.name,
                             L.size_text(item.size)), APP, wx.YES_NO | wx.ICON_QUESTION, self) == wx.YES:
             self.lib.get_with_firmware(item)
@@ -889,8 +891,8 @@ class Frame(wx.Frame):
             self.update_system()
 
     def remove_language(self, lang, count):
-        if wx.MessageBox("Remove every %s voice (%d)? Firmware you get from now on leaves %s out; turn it back on "
-                         "under Get the voices, Languages to get." % (L.language_name(lang), count,
+        if wx.MessageBox("Remove all %s voices (%d)? Future firmware imports will skip %s. To include it again, "
+                         "select it in Import firmware, Languages." % (L.language_name(lang), count,
                                                                        L.language_name(lang)),
                          APP, wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION, self) != wx.YES:
             return
@@ -936,7 +938,7 @@ class Frame(wx.Frame):
 
     def on_close(self, e):
         if self.lib.jobs and e.CanVeto() and not self.updating:
-            if wx.MessageBox("Something is still downloading or importing. Quit anyway? It will stop.", APP,
+            if wx.MessageBox("A download or import is in progress and will stop. Quit anyway?", APP,
                              wx.YES_NO | wx.NO_DEFAULT, self) != wx.YES:
                 e.Veto()
                 return
@@ -986,12 +988,12 @@ def offer_update(frame, version, url, assets):
     name = system.update_asset()
     asset = assets.get(name) if name else None
     if not asset:
-        if wx.MessageBox("Classic Voices %s is available. Open its download page?" % version, APP,
+        if wx.MessageBox("Classic Voices %s is available. Open the download page?" % version, APP,
                          wx.YES_NO | wx.ICON_INFORMATION, frame) == wx.YES:
             webbrowser.open(url)
         return
-    if wx.MessageBox("Classic Voices %s is available. Download and install it now? Classic Voices opens again "
-                     "when it's done%s." % (version, " (Windows asks for permission first)" if system.IS_WIN else ""),
+    if wx.MessageBox("Classic Voices %s is available. Download and install now? Classic Voices restarts after "
+                     "the update%s." % (version, " (Windows asks for permission first)" if system.IS_WIN else ""),
                      APP, wx.YES_NO | wx.ICON_INFORMATION, frame) != wx.YES:
         return
 
@@ -1004,7 +1006,7 @@ def install_update(frame, path, url):
     try:
         setup = system.install_update(path)  # Linux doesn't return: the new app takes over
     except Exception as e:
-        if wx.MessageBox("Classic Voices couldn't install the update: %s. Open its download page?" % e, APP,
+        if wx.MessageBox("The update could not be installed: %s. Open the download page?" % e, APP,
                          wx.YES_NO | wx.ICON_ERROR, frame) == wx.YES:
             webbrowser.open(url)
         return
@@ -1025,6 +1027,6 @@ def update_ended(frame, code, path, url):
     if code == 0:
         frame.Close(True)  # the new version is open
         return
-    if wx.MessageBox("Classic Voices wasn't updated: Windows didn't give the setup permission, or it stopped "
+    if wx.MessageBox("Classic Voices was not updated. Permission was not given, or the setup stopped "
                      "(code %d). Try again?" % code, APP, wx.YES_NO | wx.ICON_WARNING, frame) == wx.YES:
         install_update(frame, path, url)
