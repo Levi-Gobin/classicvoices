@@ -120,7 +120,7 @@ final class DictionaryPublisher {
         #if os(macOS)
         if Self.usesGit {
             let ((n, err), summary) = await Task.detached(priority: .utility) { GitPublisher.publishNowSummary() }.value
-            if let err { return .failed("git couldn’t publish them (\(err))") }
+            if let err { return .failed("git couldn’t publish the changes (\(err))") }
             return n == 0 ? .nothing : .published(summary, fork: nil)
         }
         #endif
@@ -134,23 +134,23 @@ final class DictionaryPublisher {
             lastError = nil
             UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "dictionaries.lastPublished")
             if manual {
-                alert = .result("Dictionaries Published", s.text + "." + (fork.map { " Published to your copy, \($0)." } ?? ""))
+                alert = .result("Dictionaries Published", s.text + "." + (fork.map { " Published to your fork, \($0)." } ?? ""))
             }
         case .nothing:
             if manual {
                 if let fork = GitHub.fork, !Self.usesGit, !DictionaryChanges.pending().isEmpty {
-                    alert = .result("Nothing to Publish", "Your copy, \(fork), has all your changes already.")
+                    alert = .result("Nothing to Publish", "Your fork, \(fork), already has all your changes.")
                 } else {
-                    alert = .result("Nothing to Publish", "You have no changes of your own that aren’t published yet.")
+                    alert = .result("Nothing to Publish", "You have no unpublished changes.")
                 }
             }
         case .needsFork:
-            if manual { alert = .forkOffer(CommunityDictionary.source.repo) } else { lastError = "You can’t publish to \(CommunityDictionary.source.repo)." }
+            if manual { alert = .forkOffer(CommunityDictionary.source.repo) } else { lastError = "You don’t have permission to publish to \(CommunityDictionary.source.repo)." }
         case .needsInstall:
             if manual { alert = .install }
         case .failed(let m):
             lastError = m
-            if manual { alert = .result("Couldn’t Publish", m + " Your changes stay on this device.") }
+            if manual { alert = .result("Couldn’t Publish", m + " Your changes are saved on this device.") }
         }
     }
 
@@ -178,11 +178,11 @@ struct PublishingSheet: View {
     var body: some View {
         NavigationStack(path: $path) {
             Form {
-                Section("How it publishes") {
+                Section("GitHub") {
                     if DictionaryPublisher.usesGit {
-                        Text("With git on this Mac, to github.com/\(CommunityDictionary.source.repo).")
+                        Text("Publishes with git on this Mac to github.com/\(CommunityDictionary.source.repo).")
                     } else if !GitHub.configured {
-                        Text("Publishing through GitHub isn’t set up in this build yet.")
+                        Text("Publishing through GitHub is not available in this build.")
                     } else if let login = publisher.login {
                         Text("Signed in to GitHub as \(login)")
                         Button("Sign Out") {
@@ -193,21 +193,21 @@ struct PublishingSheet: View {
                         Button("Sign In with GitHub") { path.append(false) }
                     }
                     if let fork = GitHub.fork, !DictionaryPublisher.usesGit {
-                        Text("Publishing to your copy, \(fork). To offer your changes for everyone, open a pull request from it on GitHub.")
+                        Text("Publishing to your fork, \(fork). To share your changes with everyone, open a pull request from the fork on GitHub.")
                     }
                 }
-                Section("Your changes") {
-                    Text(pending.map { "Not published yet: \($0)" } ?? "Nothing of yours to publish.")
-                    Button(publisher.busy ? "Publishing…" : "Publish My Changes Now") { publish() }
+                Section("Changes") {
+                    Text(pending.map { "Unpublished changes: \($0)" } ?? "No unpublished changes.")
+                    Button(publisher.busy ? "Publishing…" : "Publish Now") { publish() }
                         .disabled(publisher.busy)
                 }
                 Section {
-                    Toggle("Publish automatically once a day", isOn: $publisher.automatic)
+                    Toggle("Publish daily", isOn: $publisher.automatic)
                     if let d = publisher.lastPublished {
                         Text("Last published: \(d.formatted(date: .abbreviated, time: .shortened))")
                     }
                     if let e = publisher.lastError {
-                        Text("Last try: \(e)").foregroundStyle(.red)
+                        Text("Last error: \(e)").foregroundStyle(.red)
                     }
                 }
             }
@@ -235,13 +235,13 @@ struct PublishingSheet: View {
             case .result(let title, let message):
                 Alert(title: Text(title), message: Text(message), dismissButton: .default(Text("OK")))
             case .forkOffer(let repo):
-                Alert(title: Text("Publish to Your Own Copy?"),
-                      message: Text("You can’t publish to \(repo). Classic Voices can make your own copy of it (a fork) on GitHub and publish your changes there. To offer them for everyone, open a pull request from your copy on GitHub."),
-                      primaryButton: .default(Text("Make My Copy")) { Task { await publisher.makeFork(); pending = DictionaryPublisher.pendingText() } },
+                Alert(title: Text("Publish to a Fork?"),
+                      message: Text("You don’t have permission to publish to \(repo). Classic Voices can create a fork of the repository in your GitHub account and publish your changes there. To share your changes with everyone, open a pull request from the fork on GitHub."),
+                      primaryButton: .default(Text("Create Fork")) { Task { await publisher.makeFork(); pending = DictionaryPublisher.pendingText() } },
                       secondaryButton: .cancel())
             case .install:
                 Alert(title: Text("Allow Classic Voices on GitHub"),
-                      message: Text("To make your copy, GitHub needs Classic Voices allowed on your account. Choose All repositories, then publish again."),
+                      message: Text("To create a fork, allow Classic Voices on your GitHub account. Choose All repositories, then publish again."),
                       primaryButton: .default(Text("Open GitHub")) { if let u = GitHub.installURL { openURL(u) } },
                       secondaryButton: .cancel())
             }
@@ -283,7 +283,7 @@ private struct SignInPage: View {
                     Text("Waiting for GitHub…")
                 }
             } else {
-                Text("Asking GitHub for a code…")
+                Text("Requesting a code from GitHub…")
             }
         }
         .formStyle(.grouped)
@@ -329,7 +329,7 @@ struct PublishingPrompts: ViewModifier {
                 Button("No", role: .cancel) {}
                 Button("Don’t Show Again") { DictionaryPublisher.dontAsk = true }
             } message: {
-                Text("Your dictionary changes are only on this device until they’re published.")
+                Text("Your dictionary changes stay on this device until they are published.")
             }
     }
 }

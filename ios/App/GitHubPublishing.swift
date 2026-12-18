@@ -83,12 +83,12 @@ enum GitHub {
         case notSetUp, signedOut, expired, denied, http(Int, String), network(String)
         var errorDescription: String? {
             switch self {
-            case .notSetUp: "Publishing through GitHub isn’t set up in this build yet."
-            case .signedOut: "You’re not signed in to GitHub any more. Sign in again to publish."
-            case .expired: "The code expired before it was entered. Try signing in again."
-            case .denied: "Signing in was cancelled on GitHub."
-            case .http(let code, let m): "GitHub answered \(code)\(m.isEmpty ? "" : ": " + m)"
-            case .network(let m): "GitHub couldn’t be reached (\(m))."
+            case .notSetUp: "Publishing through GitHub is not available in this build."
+            case .signedOut: "You are signed out of GitHub. Sign in again to publish."
+            case .expired: "The code expired. Sign in again."
+            case .denied: "Sign-in was cancelled on GitHub."
+            case .http(let code, let m): "GitHub error \(code)\(m.isEmpty ? "" : ": " + m)"
+            case .network(let m): "Couldn’t connect to GitHub (\(m))."
             }
         }
     }
@@ -345,11 +345,11 @@ enum GitHub {
                     case .conflict: continue
                     case .forbidden:
                         if fork == nil && summary.files.isEmpty { return .needsFork }
-                        throw Failure.http(403, "not allowed to write to \(target)")
+                        throw Failure.http(403, "No permission to write to \(target).")
                     case .refused: throw Failure.signedOut
                     }
                 }
-                if !finished { throw Failure.http(409, "\(name) kept changing on GitHub; try again") }
+                if !finished { throw Failure.http(409, "\(name) changed on GitHub while publishing. Try again.") }
             }
         } catch {
             if !summary.files.isEmpty { finishSource(written, toSource: target == source.repo) }
@@ -385,7 +385,7 @@ enum GitHub {
                 if code == 200 { fork = full; return .nothing }
                 try await Task.sleep(for: .seconds(2))
             }
-            return .failed("GitHub is still making your copy. Try publishing again in a minute.")
+            return .failed("GitHub is still creating your fork. Try publishing again in a minute.")
         } catch is ForkRefused {
             return .needsInstall
         } catch {

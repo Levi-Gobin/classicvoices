@@ -54,8 +54,8 @@ struct RulesEditor: View {
 
     private var summary: String {
         let n = scoped.count
-        if let v = voice { return "Rules of \(voiceNames[v.id] ?? v.name)." }
-        return "Rules of \(n) voice\(n == 1 ? "" : "s")" + (language.isEmpty ? ", every language." : ".")
+        if let v = voice { return "Showing rules for \(voiceNames[v.id] ?? v.name)." }
+        return "Showing rules for \(n) voice\(n == 1 ? "" : "s")" + (language.isEmpty ? " in all languages." : ".")
     }
 
     var body: some View {
@@ -69,7 +69,7 @@ struct RulesEditor: View {
                     Text("Any dialect").tag("")
                     ForEach(dialects, id: \.self) { Text(VoiceItem.languageName($0)).tag($0) }
                 }
-                Picker("Software version", selection: Binding(get: { version }, set: { version = $0; chosen = ""; normalize(); reload() })) {
+                Picker("Version", selection: Binding(get: { version }, set: { version = $0; chosen = ""; normalize(); reload() })) {
                     Text("Any version").tag("")
                     ForEach(versions) { Text($0.platform == .iOS ? $0.name : "Mac OS X \($0.name)").tag($0.id) }
                 }
@@ -78,17 +78,17 @@ struct RulesEditor: View {
                     ForEach(byVersion) { v in Text(voiceNames[v.id] ?? v.name).tag(v.id) }
                 }
                 if voice != nil {
-                    Toggle("Changes apply to this voice only", isOn: Binding(get: { thisVoiceOnly }, set: { thisVoiceOnly = $0; reload() }))
+                    Toggle("This voice only", isOn: Binding(get: { thisVoiceOnly }, set: { thisVoiceOnly = $0; reload() }))
                 }
             } header: {
                 Text("Scope")
             } footer: {
                 Text(summary + " " + (voice != nil && thisVoiceOnly
-                     ? "A rule you turn off here stays on for other voices."
-                     : "A rule you turn off here is off for every voice that has it."))
+                     ? "Rules turned off here stay on for other voices."
+                     : "Rules turned off here are turned off for every voice that has them."))
             }
             Section {
-                TextField("Search patterns and replacements", text: $query)
+                TextField("Search", text: $query)
                     #if os(iOS)
                     .textInputAutocapitalization(.never)
                     #endif
@@ -96,13 +96,13 @@ struct RulesEditor: View {
             }
             Section {
                 if loading && rules.isEmpty {
-                    Text("Reading the rules…")
+                    Text("Loading rules…")
                 } else if shown.isEmpty {
-                    Text(rules.isEmpty ? "No pronunciation rules here." : "No matches")
+                    Text(rules.isEmpty ? "No pronunciation rules." : "No matches")
                 }
                 ForEach(shown) { row in
                     let r = row.info
-                    let detail = "becomes \u{201c}\(row.replacement)\u{201d}" + (r.caseless ? ", any case" : "")
+                    let detail = "replaced with \u{201c}\(row.replacement)\u{201d}" + (r.caseless ? ", case insensitive" : "")
                         + (r.file.hasPrefix("pack-") ? ", newer rules" : "") + (row.versions.isEmpty ? "" : ", in \(row.versions)")
                     Toggle(isOn: Binding(get: { !r.off }, set: { on in set(row, off: !on) })) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -113,16 +113,16 @@ struct RulesEditor: View {
                     .accessibilityLabel("\(r.pattern), \(detail)")
                 }
             } header: {
-                Text(rules.isEmpty ? "Rules" : "\(rules.count) rules, \(rules.filter(\.info.off).count) off")
+                Text(rules.isEmpty ? "Rules" : "\(rules.count) \(rules.count == 1 ? "rule" : "rules"), \(rules.filter(\.info.off).count) off")
             }
             Section {
-                TextField("Text to try", text: $tryText)
-                Button("Speak It") { speak() }.disabled(tryText.isEmpty || tryVoice == nil)
+                TextField("Test text", text: $tryText)
+                Button("Speak") { speak() }.disabled(tryText.isEmpty || tryVoice == nil)
                 if rules.contains(where: \.info.off) {
-                    Button("Turn All Rules Here Back On") { setAll(false) }
+                    Button("Turn On All Rules") { setAll(false) }
                 }
-            } header: { Text("Try it") } footer: {
-                if voice == nil, let v = tryVoice { Text("Spoken by \(voiceNames[v.id] ?? v.name); choose a voice to hear another.") }
+            } header: { Text("Test") } footer: {
+                if voice == nil, let v = tryVoice { Text("Spoken by \(voiceNames[v.id] ?? v.name). To use another voice, choose one under Scope.") }
             }
         }
         .navigationTitle("Pronunciation Rules")

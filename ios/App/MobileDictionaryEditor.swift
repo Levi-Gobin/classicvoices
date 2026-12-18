@@ -38,16 +38,16 @@ struct MobileDictionariesTab: View {
                 Section {
                     NavigationLink("Pronunciation Rules") { RulesEditor() }
                 } footer: {
-                    Text("Apple's rules each voice applies to the text; turn single rules off.")
+                    Text("Turn individual Apple pronunciation rules on or off.")
                 }
                 Section {
                     Picker("Dictionary", selection: Binding(get: { file }, set: { chosenFile = $0; reload() })) {
                         ForEach(files, id: \.self) { Text(DictionariesTab.fileTitle($0)).tag($0) }
                     }
                 } footer: {
-                    Text("While this tab is open the voices use no dictionary, so you hear words as they read them by themselves. Your own entries work even with the community dictionaries off.")
+                    Text("While this tab is open, voices do not use dictionaries, so words are spoken as each voice reads them. Your own entries apply even when community dictionaries are turned off.")
                 }
-                Section(shown.isEmpty ? (query.isEmpty ? "No entries yet" : "No matches") : "Entries") {
+                Section(shown.isEmpty ? (query.isEmpty ? "No entries" : "No matches") : "Entries") {
                     ForEach(shown) { row in
                         MobileEntryRow(row: row, canPreview: !voices.isEmpty && row.entry.type != 1,
                                        edit: { editing = EditTarget(row: row) },
@@ -57,12 +57,12 @@ struct MobileDictionariesTab: View {
                     }
                 }
             }
-            .searchable(text: $query, prompt: "Patterns and replacements")
+            .searchable(text: $query, prompt: "Search Entries")
             .navigationTitle("Dictionaries")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Menu {
-                        Button(fetching ? "Downloading…" : "Download the Latest Dictionaries") { fetch() }.disabled(fetching)
+                        Button(fetching ? "Downloading…" : "Download Latest Dictionaries") { fetch() }.disabled(fetching)
                         Button("Source…") { showSource = true }
                         Button("Publishing…") { DictionaryPublisher.shared.open() }
                     } label: { Label("More", systemImage: "ellipsis.circle") }
@@ -162,7 +162,7 @@ private struct MobileEntryRow: View {
                 Button("Preview with All Entries") { preview(.all) }
             }
             if row.origin != .removed { Button("Remove", action: remove) }
-            if row.origin == .changed || row.origin == .removed { Button("Restore the Community’s", action: restore) }
+            if row.origin == .changed || row.origin == .removed { Button("Restore Community Entry", action: restore) }
         }
     }
 }
@@ -254,8 +254,8 @@ private struct MobileEntrySheet: View {
                             Button("Preview with All Entries") { preview(.all) }
                         }
                 } footer: {
-                    Text(voices.isEmpty ? "No voice of this language is built into the app to preview with."
-                                        : "Says the test text with this entry. Its actions also preview it with the entries before it, or with the whole dictionary, in the order the voice uses them. Without it, any text is read as the voice says it, since the voices use no dictionary while this tab is open.")
+                    Text(voices.isEmpty ? "No built-in voice is available for this language."
+                                        : "Speaks the test text with this entry applied. The Preview with Earlier Entries and Preview with All Entries actions also apply the entries before this one, or the whole dictionary, in the order the voice uses them.")
                 }
                 if let problem {
                     Section { Text(problem).foregroundStyle(.red) }
@@ -267,11 +267,11 @@ private struct MobileEntrySheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Save") { save(emptyOK: false) } }
             }
-            .confirmationDialog("The replacement is empty", isPresented: $confirmEmpty, titleVisibility: .visible) {
+            .confirmationDialog("Replacement Is Empty", isPresented: $confirmEmpty, titleVisibility: .visible) {
                 Button("Save Anyway") { save(emptyOK: true) }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("The voices will skip “\(pattern)” entirely. That suits things like rows of box-drawing characters, not words.")
+                Text("Voices will skip “\(pattern)”. Use an empty replacement for symbols such as box-drawing characters, not for words.")
             }
             .sheet(isPresented: $showPhonemes) {
                 MobilePhonemeSheet(voiceKey: voice?.entry?.key ?? "", language: voice?.language ?? "") { x in
@@ -300,7 +300,7 @@ private struct MobileEntrySheet: View {
         replacement = r.text
         AccessibilityNotification.Announcement(r.done == 0 ? "Nothing to convert"
             : r.left == 0 ? "Converted to phonemes. Add stress marks where needed."
-            : "Converted \(r.done) words; \(r.left) stayed as they were").post()
+            : "Converted \(r.done) words; \(r.left) not converted").post()
     }
 
     private func preview(_ scope: DictionaryStore.PreviewScope) {

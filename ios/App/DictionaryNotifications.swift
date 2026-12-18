@@ -40,7 +40,7 @@ struct DictionaryNotificationsToggle: View {
     @State private var denied = false
 
     var body: some View {
-        Toggle("Notify When the Dictionaries Change", isOn: $on)
+        Toggle("Dictionary Update Notifications", isOn: $on)
             .onChange(of: on) { _, v in
                 DictionaryNotifications.enabled = v
                 guard v else { return }
@@ -55,7 +55,7 @@ struct DictionaryNotificationsToggle: View {
             .alert("Notifications Are Off", isPresented: $denied) {
                 Button("OK", role: .cancel) {}
             } message: {
-                Text("Allow notifications for Classic Voices in the Settings app to be told when the dictionaries change.")
+                Text("To be notified when the dictionaries change, allow notifications for Classic Voices in the Settings app.")
             }
     }
 }
@@ -64,8 +64,8 @@ struct DictionaryNotificationsToggle: View {
 /// What a manual download changed, for an alert with OK: (title, message).
 extension CommunityDictionary.Changes {
     func alert(ok: Bool) -> (String, String) {
-        guard ok else { return ("Couldn’t Download the Dictionaries", "Check the connection and try again.") }
+        guard ok else { return ("Couldn’t Download Dictionaries", "Check your internet connection and try again.") }
         if let text { return (DictionaryNotifications.title, text) }
-        return ("Dictionaries Up to Date", "Nothing has changed since the last download.")
+        return ("Dictionaries Up to Date", "No changes since the last download.")
     }
 }

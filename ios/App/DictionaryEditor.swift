@@ -119,11 +119,11 @@ final class EntryDraft {
 
     /// Why an entry can't be saved, nil, or "empty" (an empty replacement: asked about first).
     static func problem(_ e: DictionaryStore.Entry, emptyOK: Bool) -> String? {
-        if e.pattern.isEmpty { return "Type the pattern to replace." }
+        if e.pattern.isEmpty { return "Enter a pattern." }
         if e.replacement.isEmpty && !emptyOK { return "empty" }
         let spans = e.replacement.components(separatedBy: "~~").count - 1
-        if spans % 2 == 1 && !e.replacement.hasSuffix("~~~") { return "A phoneme span isn’t closed: end it with ~~." }
-        if e.type == 1, (try? NSRegularExpression(pattern: e.pattern)) == nil { return "That regular expression doesn’t work." }
+        if spans % 2 == 1 && !e.replacement.hasSuffix("~~~") { return "Phoneme span not closed. End it with ~~." }
+        if e.type == 1, (try? NSRegularExpression(pattern: e.pattern)) == nil { return "Invalid regular expression." }
         return nil
     }
 }
@@ -182,9 +182,9 @@ struct DictionariesTab: View {
 
     @MainActor static var publishingDetail: String {
         let p = DictionaryPublisher.shared
-        let how = DictionaryPublisher.usesGit ? "with git" : (p.login.map { "as \($0) on GitHub" } ?? "not signed in to GitHub")
+        let how = DictionaryPublisher.usesGit ? "publishes with git" : (p.login.map { "signed in to GitHub as \($0)" } ?? "not signed in to GitHub")
         let n = DictionaryChanges.pending().count
-        return (n == 0 ? "nothing to publish" : "changes in \(n) file\(n == 1 ? "" : "s") not published yet") + ", " + how
+        return (n == 0 ? "No unpublished changes" : "Unpublished changes in \(n) file\(n == 1 ? "" : "s")") + ", " + how
     }
 
     /// While the tab is open and the app is in front: the flag the speech extension checks, renewed every 15
@@ -205,7 +205,7 @@ struct DictionariesTab: View {
     private func title(_ r: DictRoute) -> String {
         switch r {
         case .file(let f): Self.fileTitle(f)
-        case .entry(_, let key): key == nil ? "New entry" : (draft.pattern.isEmpty ? "Entry" : draft.pattern)
+        case .entry(_, let key): key == nil ? "New Entry" : (draft.pattern.isEmpty ? "Entry" : draft.pattern)
         case .phonemes: "Insert Phoneme"
         case .source: "Source"
         case .rules: "Pronunciation Rules"
@@ -256,14 +256,14 @@ struct DictionariesTab: View {
         let src = CommunityDictionary.source
         return Page {
             PageSection(nil) {
-                Text("While this tab is open the voices use no dictionary, so you hear words as they read them by themselves. Your own entries work even with the community dictionaries turned off (Settings).")
+                Text("While this tab is open, voices do not use dictionaries, so words are spoken as each voice reads them. Your own entries apply even when community dictionaries are turned off in Settings.")
                     .fixedSize(horizontal: false, vertical: true)
             }
             PageSection(nil) {
                 OpenButton(title: "Publishing", detail: Self.publishingDetail) { DictionaryPublisher.shared.open() }
-                OpenButton(title: "Pronunciation Rules", detail: "Apple's rules each voice applies; turn single rules off") { open(.rules) }
+                OpenButton(title: "Pronunciation Rules", detail: "Turn individual Apple pronunciation rules on or off.") { open(.rules) }
             }
-            PageSection("Where they come from") {
+            PageSection("Community Dictionaries") {
                 OpenButton(title: "Source", detail: "github.com/\(src.repo), branch \(src.branch)") { open(.source) }
                 FetchDictionariesButton()
             }
@@ -272,7 +272,7 @@ struct DictionariesTab: View {
                     let rows = DictionaryStore.rows(f)
                     let yours = rows.filter { $0.origin != .community }.count
                     OpenButton(title: Self.fileTitle(f),
-                               detail: "\(rows.count) entries" + (yours > 0 ? ", \(yours) changed by you" : "")) {
+                               detail: "\(rows.count) \(rows.count == 1 ? "entry" : "entries")" + (yours > 0 ? ", \(yours) changed by you" : "")) {
                         filter = ""; lastOpened = nil
                         open(.file(f))
                     }
@@ -313,13 +313,13 @@ struct DictionariesTab: View {
         }
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
-                OpenButton(title: "Add an entry") { lastOpened = nil; open(.entry(file, nil)) }
-                TextField("Filter entries", text: $filter)
+                OpenButton(title: "Add Entry") { lastOpened = nil; open(.entry(file, nil)) }
+                TextField("Search", text: $filter)
                     .textFieldStyle(.roundedBorder)
                     .frame(maxWidth: 260)
             }
-            Text(rows.isEmpty ? "No entries yet"
-                 : f.isEmpty ? "\(rows.count) entries" : "\(shown.count) of \(rows.count) entries")
+            Text(rows.isEmpty ? "No entries"
+                 : f.isEmpty ? "\(rows.count) \(rows.count == 1 ? "entry" : "entries")" : "\(shown.count) of \(rows.count) entries")
                 .font(.headline)
                 .accessibilityAddTraits(.isHeader)
             EntryTable(items: items, selectKey: lastOpened,
@@ -336,9 +336,9 @@ struct DictionariesTab: View {
         let rows = DictionaryStore.rows(file)
         return Page {
             PageSection(nil) {
-                OpenButton(title: "Add an entry") { open(.entry(file, nil)) }
+                OpenButton(title: "Add Entry") { open(.entry(file, nil)) }
             }
-            PageSection(rows.isEmpty ? "No entries yet" : "Entries") {
+            PageSection(rows.isEmpty ? "No entries" : "Entries") {
                 ForEach(rows) { row in
                     let canPreview = !voices(for: file).isEmpty && row.entry.type != 1 && row.origin != .removed
                     OpenButton(title: row.entry.pattern,
@@ -372,8 +372,8 @@ struct DictionariesTab: View {
     static func whose(_ o: DictionaryStore.Origin) -> String {
         switch o {
         case .community: "community"
-        case .added: "yours"
-        case .changed: "yours, changed"
+        case .added: "added by you"
+        case .changed: "changed by you"
         case .removed: "removed by you"
         }
     }
@@ -402,8 +402,9 @@ private struct EntryPage: View {
         Page {
             PageSection(nil) {
                 TextField("Pattern", text: $draft.pattern)
-                TextField("Replacement (sounds go between ~~ and ~~)", text: $draft.replacement)
-                OpenButton(title: "Insert Phoneme…", detail: voices.isEmpty ? "needs a voice of this language" : nil) {
+                TextField("Replacement", text: $draft.replacement)
+                    .help("Phonemes go between ~~ and ~~, in X-SAMPA.")
+                OpenButton(title: "Insert Phoneme…", detail: voices.isEmpty ? "Requires a built-in voice for this language" : nil) {
                     draft.picking = true
                     open(.phonemes)
                 }
@@ -417,7 +418,7 @@ private struct EntryPage: View {
                     Text("Regular expression").tag(1)
                 }
             }
-            PageSection("Try it") {
+            PageSection("Test") {
                 TextField("Test text", text: $draft.test)
                 if voices.count > 1 {
                     Picker("Voice", selection: $draft.voiceKey) {
@@ -433,17 +434,17 @@ private struct EntryPage: View {
                         Button("Preview with All Entries") { hear(.all) }
                     }
                 if voices.isEmpty {
-                    Text("No voice of this language is built into the app to try it with.").foregroundStyle(.secondary)
+                    Text("No built-in voice is available for this language.").foregroundStyle(.secondary)
                 }
             }
             PageSection(nil) {
                 if let problem { Text(problem).foregroundStyle(.red) }
                 Button(key == nil ? "Add" : "Save") { save() }.keyboardShortcut(.defaultAction)
-                    .confirmationDialog("The replacement is empty", isPresented: $confirmEmpty) {
+                    .confirmationDialog("Replacement Is Empty", isPresented: $confirmEmpty) {
                         Button("Save Anyway") { save(emptyOK: true) }
                         Button("Cancel", role: .cancel) {}
                     } message: {
-                        Text("The voices will skip “\(draft.pattern)” entirely. That suits things like rows of box-drawing characters, not words.")
+                        Text("Voices will skip “\(draft.pattern)”. Use an empty replacement for symbols such as box-drawing characters, not for words.")
                     }
                 if let row, row.origin != .removed {
                     Button("Remove", role: .destructive) {
@@ -455,7 +456,7 @@ private struct EntryPage: View {
                     }
                 }
                 if let row, row.origin == .changed || row.origin == .removed {
-                    Button("Restore the Community’s") {
+                    Button("Restore Community Entry") {
                         pendingSave?.cancel()
                         draft.loadedFor = nil
                         DictionaryStore.restore(file, key: row.entry.key)
@@ -499,7 +500,7 @@ private struct EntryPage: View {
         draft.replacement = r.text
         AccessibilityNotification.Announcement(r.done == 0 ? "Nothing to convert"
             : r.left == 0 ? "Converted to phonemes. Add stress marks where needed."
-            : "Converted \(r.done) words; \(r.left) stayed as they were").post()
+            : "Converted \(r.done) words; \(r.left) not converted").post()
     }
 
     /// Says the test text with the entry alone, with the entries before it, or with the whole file, in the order the
@@ -548,7 +549,7 @@ struct PhonemePage: View {
 
     var body: some View {
         Page {
-            PageSection(items.isEmpty ? "No sounds" : "Sounds of this voice") {
+            PageSection(items.isEmpty ? "No phonemes" : "Phonemes") {
                 ForEach(items, id: \.xsampa) { item in
                     let label = item.example.isEmpty ? item.xsampa : "\(item.xsampa), as in \(item.example)"
                     HStack {
@@ -557,8 +558,8 @@ struct PhonemePage: View {
                             AccessibilityNotification.Announcement("Inserted \(item.xsampa)").post()
                             done()
                         }
-                        .accessibilityAction(named: "Hear") { hear(item) }
-                        Button("Hear") { hear(item) }.accessibilityHidden(true)
+                        .accessibilityAction(named: "Preview") { hear(item) }
+                        Button("Preview") { hear(item) }.accessibilityHidden(true)
                     }
                 }
             }
@@ -611,12 +612,13 @@ struct SourcePage: View {
     var body: some View {
         Page {
             PageSection(nil) {
-                TextField("GitHub repository (owner/name or its address)", text: $repo)
+                TextField("Repository", text: $repo)
+                    .help("The GitHub repository, as owner/name or its URL.")
                 TextField("Branch", text: $branch)
                 if let problem { Text(problem).foregroundStyle(.red) }
                 Button("Save") {
                     guard let r = CommunityDictionary.parseRepo(repo) else {
-                        problem = "Type the repository as owner/name, for example nicopn/classicvoices-dicts."
+                        problem = "Enter the repository as owner/name, for example nicopn/classicvoices-dicts."
                         return
                     }
                     let b = branch.trimmingCharacters(in: .whitespaces)
@@ -624,13 +626,13 @@ struct SourcePage: View {
                         CommunityDictionary.setSource(repo: r, branch: b)
                         Task {
                             let ok = await CommunityDictionary.fetchAll(force: true)
-                            AccessibilityNotification.Announcement(ok ? "Dictionaries fetched" : "The dictionaries couldn’t be fetched from there").post()
+                            AccessibilityNotification.Announcement(ok ? "Dictionaries downloaded" : "Couldn’t download the dictionaries from this repository").post()
                         }
                     }
                     done()
                 }
                 .keyboardShortcut(.defaultAction)
-                Button("Use the Default") {
+                Button("Restore Default") {
                     repo = CommunityDictionary.defaultRepo
                     branch = CommunityDictionary.defaultBranch
                 }
