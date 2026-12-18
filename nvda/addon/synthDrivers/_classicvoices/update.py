@@ -97,7 +97,7 @@ def newer(state_dir, timeout=10, name="update.json", asked=False):
             releases = json.load(r)
     except Exception as e:
         if asked:
-            raise UpdateError("GitHub couldn't be reached") from e
+            raise UpdateError("Could not connect to GitHub") from e
         return None
     state["checked"] = time.time()
     found = None
@@ -147,7 +147,7 @@ def _newer_dev(path, state, timeout, asked):
             info = json.load(r)
     except Exception as e:
         if asked:
-            raise UpdateError("GitHub couldn't be reached") from e
+            raise UpdateError("Could not connect to GitHub") from e
         return None
     state["checked"] = time.time()
     mine = build_info() or {}
@@ -212,9 +212,9 @@ def download(asset, dest, progress=None, timeout=60):
                 progress(done / total)
     if asset.get("size") and done != asset["size"]:
         os.remove(tmp)
-        raise UpdateError("the download was cut short")
+        raise UpdateError("the download is incomplete")
     if asset.get("sha256") and h.hexdigest() != asset["sha256"]:
         os.remove(tmp)
-        raise UpdateError("the download doesn't match what GitHub published")
+        raise UpdateError("the downloaded file does not match the checksum GitHub published")
     os.replace(tmp, dest)
     return dest

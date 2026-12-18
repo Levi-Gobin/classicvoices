@@ -229,7 +229,7 @@ class _Fetched(object):
                             if attempt == 3:
                                 raise
                     if got != n:
-                        raise CompactsError("the download was cut short")
+                        raise CompactsError("the download is incomplete")
                 except BaseException as e:
                     with lock:
                         errors.append(e)
@@ -387,7 +387,7 @@ def fetch(era, root, progress=lambda msg, frac: None, keep=None):
         want.update({f["voice"]: {"sha256": f["sha256"], "locale": f["locale"]} for f in r["files"]})
         for v, info in want.items():
             if v not in found or hashlib.sha256(found[v]).hexdigest() != info["sha256"]:
-                raise CompactsError("%s from the %s installer isn't the one expected" % (v, r["name"]))
+                raise CompactsError("%s from the %s installer does not match the expected file" % (v, r["name"]))
         want = {v: i for v, i in want.items() if keep is None or keep(i["locale"])}
         for v in sorted(want):
             if set(v) & ILLEGAL or ".." in v:
@@ -402,5 +402,5 @@ def fetch(era, root, progress=lambda msg, frac: None, keep=None):
             pass
     with open(os.path.join(root, era, MARKER), "w", encoding="utf-8") as f:
         f.write("\n".join(sorted(want)) + "\n")
-    progress("The %s compact voices are ready" % r["name"], 1.0)
+    progress("%s compact voices installed" % r["name"], 1.0)
     return sorted(want)

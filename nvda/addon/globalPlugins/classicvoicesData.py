@@ -112,9 +112,9 @@ def _status_lines():
         if not cv_voices.has_engine(vr, build):
             lines.append("%s: not imported" % label)
             continue
-        lines.append("%s: imported, %s" % (label, "fast engine code ready" if _fast_code_current(build)
+        lines.append("%s: imported, %s" % (label, "fast engine code built" if _fast_code_current(build)
                                            else "fast engine code from an older version" if _has_fast_code(build)
-                                           else "no fast engine code yet"))
+                                           else "no fast engine code"))
     n = len(cv_voices.scan(vr, dr))
     lines.append("Voices available to NVDA: %d" % n)
     return lines
@@ -172,15 +172,15 @@ class DataDialog(wx.Dialog):
         self.dlBtn.Bind(wx.EVT_BUTTON, self.onDownload)
         btns.Add(self.dlBtn)
         # Translators: button that builds fast engine code for the imported firmware.
-        self.fastBtn = wx.Button(self, label=_("Build fast &code"))
+        self.fastBtn = wx.Button(self, label=_("&Build fast code"))
         self.fastBtn.Bind(wx.EVT_BUTTON, lambda evt: self._start(None))
         btns.Add(self.fastBtn)
-        # Translators: button that opens the choice of languages firmware imports take.
-        wantBtn = wx.Button(self, label=_("Languages to &get..."))
+        # Translators: button that opens the choice of languages firmware imports take and downloads offer.
+        wantBtn = wx.Button(self, label=_("&Languages..."))
         wantBtn.Bind(wx.EVT_BUTTON, lambda evt: (WantedDialog(self).ShowModal(), self.refresh()))
         btns.Add(wantBtn)
         # Translators: button that opens the choice of voices for text in other languages.
-        langBtn = wx.Button(self, label=_("Voices for other &languages..."))
+        langBtn = wx.Button(self, label=_("Language s&witching..."))
         langBtn.Bind(wx.EVT_BUTTON, lambda evt: LanguagesDialog(self).ShowModal())
         btns.Add(langBtn)
         # Translators: button that opens the data folder in Explorer.
@@ -263,7 +263,7 @@ class DataDialog(wx.Dialog):
                 message = "%s, %d%%" % (message, int(fraction * 100))
             # Translators: message when another job (such as building fast code) is still running;
             # %s says what it is doing.
-            gui.messageBox(_("Classic Voices is still busy: %s. It says when it's done.") % message,
+            gui.messageBox(_("Classic Voices is busy: %s. NVDA announces when the operation finishes.") % message,
                            _("Classic Voices"), wx.OK, self)
             return
         _now[:] = ["", None]
@@ -275,8 +275,8 @@ class DataDialog(wx.Dialog):
         def building():
             self._building = True
             # Translators: shown while fast engine code builds.
-            self._progress(_("Building fast engine code. You can close this window; "
-                             "NVDA says when it's ready."), 0.0)
+            self._progress(_("Building fast engine code. You can close this window. "
+                             "NVDA announces when the build finishes."), 0.0)
 
         def run():
             error = None
@@ -309,7 +309,7 @@ class DataDialog(wx.Dialog):
                     return
                 if built:
                     # Translators: announced when fast engine code has been built.
-                    done = _("Classic Voices: fast engine code is ready.")
+                    done = _("Classic Voices: fast engine code built.")
                 else:
                     # Translators: announced when an import/download finishes.
                     done = _("Done.")
@@ -325,7 +325,7 @@ class DataDialog(wx.Dialog):
         todo = [k for k, _label in BUILDS if k in cv_remote.FIRMWARE and not cv_voices.has_engine(vr, k)]
         if not todo:
             # Translators: message when every firmware is imported already.
-            gui.messageBox(_("Every firmware is imported already."), _("Classic Voices"), wx.OK, self)
+            gui.messageBox(_("All firmware is already imported."), _("Classic Voices"), wx.OK, self)
             return
         d = FirmwareDialog(self, todo)
         ok = d.ShowModal() == wx.ID_OK
@@ -374,8 +374,8 @@ class DataDialog(wx.Dialog):
             firmware += [f for f in needs if f not in firmware]
         if firmware and gui.messageBox(
                 # Translators: asks before getting the firmware checked voices need; %s names it.
-                _("The checked voices need Apple's %s firmware, which isn't here yet. Get it from Apple now "
-                  "(only its speech files are streamed, which takes a while), then download the voices?")
+                _("The checked voices require the %s firmware, which is not imported. Download the firmware's speech "
+                  "files from Apple, then download the voices? This can take a while.")
                 % " and ".join(FIRMWARE_NAMES[f] for f in firmware),
                 _("Classic Voices"), wx.YES_NO | wx.ICON_QUESTION, self) != wx.YES:
             return
@@ -408,10 +408,10 @@ class FirmwareDialog(wx.Dialog):
         main = wx.BoxSizer(wx.VERTICAL)
         # Translators: explains the firmware checklist.
         main.Add(wx.StaticText(self, label=_(
-            "Only each firmware's speech files are streamed from Apple, which takes a while; then fast engine "
-            "code is built on this computer.")), flag=wx.ALL, border=5)
+            "Only the speech files of each firmware are downloaded from Apple. Fast engine code is then built on "
+            "this computer. This can take a while.")), flag=wx.ALL, border=5)
         # Translators: label of the firmware checklist.
-        main.Add(wx.StaticText(self, label=_("&Firmware to get:")), flag=wx.LEFT | wx.TOP, border=5)
+        main.Add(wx.StaticText(self, label=_("&Firmware:")), flag=wx.LEFT | wx.TOP, border=5)
         # Translators: a firmware in the checklist: its name, then what it brings.
         self.list = nvdaControls.CustomCheckListBox(self, choices=[
             _("%(firmware)s: %(purpose)s") % {"firmware": labels.get(k, k), "purpose": cv_remote.PURPOSE.get(k, "")}
@@ -421,7 +421,7 @@ class FirmwareDialog(wx.Dialog):
         main.Add(self.list, proportion=1, flag=wx.EXPAND | wx.ALL, border=5)
         btns = wx.BoxSizer(wx.HORIZONTAL)
         # Translators: button getting the checked firmware.
-        get = wx.Button(self, wx.ID_OK, label=_("&Get the checked firmware"))
+        get = wx.Button(self, wx.ID_OK, label=_("&Get firmware"))
         get.SetDefault()
         btns.Add(get)
         btns.Add(wx.Button(self, wx.ID_CANCEL))
@@ -439,14 +439,14 @@ class WantedDialog(wx.Dialog):
 
     def __init__(self, parent):
         # Translators: title of the dialog choosing which languages to get.
-        super().__init__(parent, title=_("Languages to get"))
+        super().__init__(parent, title=_("Languages"))
         self.langs = sorted(cv_firmware.ALL_LANGUAGES, key=_language_name)
         wanted = cv_firmware.wanted_languages(cv_paths.data_root())
         main = wx.BoxSizer(wx.VERTICAL)
         # Translators: explains the languages list.
         main.Add(wx.StaticText(self, label=_(
-            "Firmware you import from now on brings the checked languages' voices, and only their voices are "
-            "offered for download. Voices you have of the others stay until you remove them.")), flag=wx.ALL, border=5)
+            "Firmware imports include voices only for the checked languages, and only voices in these languages are "
+            "offered for download. Installed voices in other languages are kept until you remove them.")), flag=wx.ALL, border=5)
         # Translators: label of the languages checklist.
         main.Add(wx.StaticText(self, label=_("&Languages:")), flag=wx.LEFT | wx.TOP, border=5)
         self.list = nvdaControls.CustomCheckListBox(self, choices=[_language_name(l) for l in self.langs],
@@ -456,7 +456,7 @@ class WantedDialog(wx.Dialog):
         main.Add(self.list, proportion=1, flag=wx.EXPAND | wx.ALL, border=5)
         btns = wx.BoxSizer(wx.HORIZONTAL)
         # Translators: button removing every voice of the unchecked languages.
-        rm = wx.Button(self, label=_("&Remove the unchecked languages' voices"))
+        rm = wx.Button(self, label=_("&Remove voices of unchecked languages"))
         rm.Bind(wx.EVT_BUTTON, self.onRemove)
         btns.Add(rm)
         close = wx.Button(self, wx.ID_CLOSE)
@@ -478,7 +478,7 @@ class WantedDialog(wx.Dialog):
         if not drop:
             return
         # Translators: asks before removing voices; %s lists the languages.
-        if gui.messageBox(_("Remove every voice of these languages: %s?") % ", ".join(_language_name(l) for l in drop),
+        if gui.messageBox(_("Remove all voices in these languages: %s?") % ", ".join(_language_name(l) for l in drop),
                           _("Classic Voices"), wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION, self) != wx.YES:
             return
         for l in drop:
@@ -486,7 +486,7 @@ class WantedDialog(wx.Dialog):
         self.onCheck(None)  # remove_language narrows the list; the checks are what was asked for
         _reload_synth()
         # Translators: announced when voices were removed.
-        ui.message(_("Removed."))
+        ui.message(_("Voices removed."))
 
 
 class LanguagesDialog(wx.Dialog):
@@ -495,26 +495,26 @@ class LanguagesDialog(wx.Dialog):
 
     def __init__(self, parent):
         # Translators: title of the dialog choosing voices for other languages.
-        super().__init__(parent, title=_("Voices for other languages"))
+        super().__init__(parent, title=_("Language switching"))
         self.data = cv_paths.data_root()
         self.voices = cv_voices.scan(cv_paths.voices_root(), cv_paths.downloads_root())
         self.names = {v.key: v.name for v in self.voices}
         main = wx.BoxSizer(wx.VERTICAL)
         # Translators: explains automatic language switching choices.
         main.Add(wx.StaticText(self, label=_(
-            "With NVDA's automatic language switching on, text in another language is read by a voice of that "
-            "language: by default the one nearest the voice reading. Choose voices here for every voice, or for "
-            "one voice, or keep the voice reading for a language or for all of them.")), flag=wx.ALL, border=5)
-        # Translators: label of the list choosing whose choices are shown.
-        main.Add(wx.StaticText(self, label=_("&For:")), flag=wx.LEFT | wx.TOP, border=5)
+            "When NVDA's automatic language switching is enabled, text in another language is read by a voice of "
+            "that language. By default, the voice closest to the current voice is used. Choose a voice for each "
+            "language, for all voices or for one voice, or keep the current voice.")), flag=wx.ALL, border=5)
+        # Translators: label of the list choosing whose choices are shown (all voices, or one voice).
+        main.Add(wx.StaticText(self, label=_("&Voice:")), flag=wx.LEFT | wx.TOP, border=5)
         self.whos = [None] + [v.key for v in self.voices]
-        # Translators: the first entry of the "For" list.
-        self.who = wx.Choice(self, choices=[_("Every voice")] + [v.name for v in self.voices])
+        # Translators: the first entry of the "Voice" list.
+        self.who = wx.Choice(self, choices=[_("All voices")] + [v.name for v in self.voices])
         self.who.SetSelection(0)
         self.who.Bind(wx.EVT_CHOICE, lambda evt: self.fill())
         main.Add(self.who, flag=wx.ALL, border=5)
         # Translators: checkbox turning Classic Voices' language switching on or off (for every voice or one).
-        self.switch = wx.CheckBox(self, label=_("&Switch voices when the text changes language"))
+        self.switch = wx.CheckBox(self, label=_("&Automatic language switching"))
         self.switch.Bind(wx.EVT_CHECKBOX, self.onSwitch)
         main.Add(self.switch, flag=wx.ALL, border=5)
         self.rows = wx.ScrolledWindow(self, size=(520, 360), style=wx.VSCROLL)
@@ -551,21 +551,21 @@ class LanguagesDialog(wx.Dialog):
         self.switch.SetValue(mine.get("*") != "-" and not every_off)
         self.switch.Enable(not (who and every_off))
         # Translators: the entry in a language's list keeping the voice that is reading.
-        keep = _("Keep the voice reading")
+        keep = _("Current voice")
         pairs = [(v.key, v.language) for v in self.voices]
         for lang in langs:
             if not who:
                 # Translators: the automatic entry in a language's list, for every voice.
-                first = _("Automatic: the voice nearest the one reading") if not every_off else \
-                    _("Off: keep the voice reading")
+                first = _("Automatic (closest voice)") if not every_off else \
+                    _("Off (current voice)")
             elif lang in every or every_off:
                 # Translators: %s is the voice chosen for that language for every voice.
-                first = _("As for every voice: %s") % (keep if every.get(lang, "-") == "-"
+                first = _("Same as all voices (%s)") % (keep if every.get(lang, "-") == "-"
                                                        else self.names[every[lang]])
             else:
                 auto = cv_lib.lang_pick(who, lang, pairs)
                 # Translators: %s is the voice automatic language switching picks.
-                first = _("Automatic: %s") % self.names.get(auto, _("none"))
+                first = _("Automatic (%s)") % self.names.get(auto, _("none"))
             keys = [None, "-"] + [v.key for v in by[lang]]
             label = wx.StaticText(self.rows, label="%s:" % _language_name(lang))
             c = wx.Choice(self.rows, choices=[first, keep] + [v.name for v in by[lang]], name=_language_name(lang))
@@ -593,7 +593,8 @@ def _update_fast_code():
     if not todo or not _work.acquire(blocking=False):
         return
     # Translators: shown while fast code an older version built is built again in the background.
-    _now[:] = [_("Updating the fast engine code; the voices keep working meanwhile, a little slower."), 0.0]
+    _now[:] = [_("Updating fast engine code. The voices remain available but run slower until the update "
+                 "finishes."), 0.0]
 
     def run():
         built = False
@@ -614,11 +615,11 @@ def _update_fast_code():
                 d.refresh()
                 d.gauge.SetValue(0)
                 # Translators: shown when updating the fast code failed (the log says why).
-                d.progress.SetLabel(_("Classic Voices: fast engine code is updated.") if built
-                                    else _("Updating the fast engine code failed; Build fast code tries again."))
+                d.progress.SetLabel(_("Classic Voices: fast engine code updated.") if built
+                                    else _("Could not update fast engine code. Select Build fast code to try again."))
             if built:
                 # Translators: announced when fast engine code built by an older version has been built again.
-                ui.message(_("Classic Voices: fast engine code is updated."))
+                ui.message(_("Classic Voices: fast engine code updated."))
         wx.CallAfter(finish)
     threading.Thread(target=run, daemon=True).start()
 
@@ -629,7 +630,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         tools = gui.mainFrame.sysTrayIcon.toolsMenu
         # Translators: the Tools menu item that opens the data manager.
         self.item = tools.Append(wx.ID_ANY, _("Classic &Voices data..."),
-                                 _("Import firmware and download Classic Voices"))
+                                 _("Import firmware and download voices"))
         gui.mainFrame.sysTrayIcon.Bind(wx.EVT_MENU, self.onOpen, self.item)
         # after an update, once NVDA has settled
         self._later = wx.CallLater(30000, _update_fast_code)

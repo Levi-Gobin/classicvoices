@@ -248,7 +248,7 @@ def start_sign_in():
     """Asks GitHub for a code: {device_code, user_code, verification_uri, interval, expires_in}."""
     _s, j = _request("POST", web_base() + "/login/device/code", form={"client_id": client_id()})
     if not j or "device_code" not in j:
-        raise GitHubError(0, (j or {}).get("error_description") or "GitHub didn't give a code")
+        raise GitHubError(0, (j or {}).get("error_description") or "GitHub did not return a sign-in code")
     return j
 
 
@@ -291,7 +291,7 @@ def finish_sign_in(data_root, code, cancelled=lambda: False):
         tok["login"] = (user or {}).get("login")
         _save(data_root, tok)
         return tok["login"]
-    raise GitHubError(0, "The code ran out before it was entered.")
+    raise GitHubError(0, "The sign-in code expired before it was entered.")
 
 
 # ---------------------------------------------------------------- publishing
@@ -393,7 +393,7 @@ def publish(data_root, force=False):
                         f.write(text)
                     os.replace(p + ".part", p)
         except GitHubError as e:
-            return made, e.message or "GitHub refused it (%d)" % e.status, target
+            return made, e.message or "GitHub rejected the change (error %d)" % e.status, target
         finally:
             if made and target == source:
                 dicts.tidy(data_root)

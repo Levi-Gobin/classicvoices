@@ -115,7 +115,7 @@ def stream_rootfs(url, dest, progress):
         if inflater:
             out.write(inflater.flush())
     if got != csize:
-        raise firmware.ImportError_("download ended early (%d of %d bytes)" % (got, csize))
+        raise firmware.ImportError_("download incomplete (%d of %d bytes)" % (got, csize))
     return os.path.basename(name)
 
 
@@ -159,7 +159,7 @@ def import_from_apple(key, voices_root, progress):
         try:
             return _import_engine_only(key, voices_root, progress)
         except Exception as e:  # anything unexpected: the whole image, as before
-            progress("Reading it in place didn't work (%s); downloading the whole firmware" % e, None)
+            progress("Could not read the firmware in place (%s). Downloading the whole firmware." % e, None)
             part = os.path.join(voices_root, key + ".part")
             if os.path.isdir(part):
                 shutil.rmtree(part)

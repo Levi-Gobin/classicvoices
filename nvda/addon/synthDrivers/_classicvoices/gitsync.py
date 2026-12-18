@@ -164,7 +164,7 @@ def publish(data_root, force=False):
         return 0, None
     git = find_git()
     if not git:
-        return 0, "git isn't installed"
+        return 0, "Git is not installed"
     with _lock:
         st["tried"] = time.time()
         _save_state(data_root, st)

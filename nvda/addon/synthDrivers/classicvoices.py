@@ -93,20 +93,21 @@ class SynthDriver(SynthDriver):
         SynthDriver.RateSetting(),
         SynthDriver.PitchSetting(),
         SynthDriver.VolumeSetting(),
+        # Access keys: NVDA's Speech panel uses a, b, c, d, h, i, l, n, o, p, r, s, t, v and z; these use the rest.
         # Translators: a setting: the regular expressions iOS ran over text before the engine saw it.
-        BooleanDriverSetting("pronunciationRules", _("Apple's pronunciation &rules"), defaultVal=True),
+        BooleanDriverSetting("pronunciationRules", _("Apple's pronunciation r&ules"), defaultVal=True),
         # Translators: a setting: Apple's later pronunciation dictionary and rules, added to each voice's own.
-        BooleanDriverSetting("newerPronunciation", _("&Newer pronunciation rules"), defaultVal=False),
+        BooleanDriverSetting("newerPronunciation", _("N&ewer pronunciation rules"), defaultVal=False),
         # Translators: a setting: roll off the highest frequencies as iPhone and Mac playback does.
-        BooleanDriverSetting("appleTone", _("&Tone as on iPhone and Mac"), defaultVal=True),
+        BooleanDriverSetting("appleTone", _("iPhone and &Mac tone"), defaultVal=True),
         # Translators: a setting: pauses (such as before a character's description) don't get shorter at higher rates.
-        BooleanDriverSetting("steadyPauses", _("Pauses &keep their length at any rate"), defaultVal=True),
+        BooleanDriverSetting("steadyPauses", _("&Fixed pause length"), defaultVal=True),
         # Translators: a setting: the voice pauses before, between and after spelled letters, as it originally did.
-        BooleanDriverSetting("spellingPauses", _("Pauses &when spelling"), defaultVal=False),
+        BooleanDriverSetting("spellingPauses", _("Spellin&g pauses"), defaultVal=False),
         # Translators: a setting: capital letters are spelled like small ones, without "capital" before them.
-        BooleanDriverSetting("spellLowercase", _("Don't say \"capital\" when spe&lling"), defaultVal=False),
+        BooleanDriverSetting("spellLowercase", _("Lo&wercase spelling"), defaultVal=False),
         # Translators: a setting: pronunciation fixes written by Classic Voices users, fetched from the internet.
-        BooleanDriverSetting("communityDictionaries", _("&Community pronunciation dictionaries"), defaultVal=False),
+        BooleanDriverSetting("communityDictionaries", _("Communit&y dictionaries"), defaultVal=False),
     )
     # LangChangeCommand: NVDA sends it when "Automatic language switching" is on
     supportedCommands = {IndexCommand, BreakCommand, PitchCommand, RateCommand, VolumeCommand,
@@ -199,11 +200,11 @@ class SynthDriver(SynthDriver):
             try:
                 cv_pron.download_all(cv_paths.data_root(), lambda message, fraction: None)
                 # Translators: announced when the newer pronunciation rules have been downloaded.
-                ui.message(_("Classic Voices: newer pronunciation rules are ready."))
+                ui.message(_("Classic Voices: newer pronunciation rules downloaded."))
             except Exception as e:
                 log.error("Classic Voices: downloading pronunciation rules failed", exc_info=True)
                 # Translators: announced when downloading the newer pronunciation rules failed; %s is why.
-                ui.message(_("Classic Voices couldn't download the newer pronunciation rules: %s") % e)
+                ui.message(_("Classic Voices could not download the newer pronunciation rules: %s") % e)
             finally:
                 cls._downloading = False
         threading.Thread(target=run, name="ClassicVoicesRules", daemon=True).start()

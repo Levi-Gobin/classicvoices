@@ -57,16 +57,17 @@ class PhonemeDialog(wx.Dialog):
 
     def __init__(self, parent, info):
         # Translators: title of the list of sounds to insert into a replacement.
-        super().__init__(parent, title=_("Insert a phoneme"))
+        super().__init__(parent, title=_("Insert phoneme"))
         self.info = info
         self.items = self._items()
         main = wx.BoxSizer(wx.VERTICAL)
         # Translators: explains the list of sounds.
         main.Add(wx.StaticText(self, label=_(
-            "The current voice's sounds. Press Space to hear one and its example word, Enter to insert it.")),
+            "Phonemes of the current voice. Press Space to play a phoneme and its example word. Press Enter to "
+            "insert the selected phoneme.")),
             flag=wx.ALL, border=5)
         # Translators: label of the list of sounds.
-        main.Add(wx.StaticText(self, label=_("&Sounds:")), flag=wx.LEFT | wx.TOP, border=5)
+        main.Add(wx.StaticText(self, label=_("P&honemes:")), flag=wx.LEFT | wx.TOP, border=5)
         self.list = wx.ListBox(self, choices=[self._label(x, e) for x, e, _t in self.items], size=(360, 300))
         if self.items:
             self.list.SetSelection(0)
@@ -75,7 +76,7 @@ class PhonemeDialog(wx.Dialog):
         main.Add(self.list, proportion=1, flag=wx.EXPAND | wx.ALL, border=5)
         btns = wx.BoxSizer(wx.HORIZONTAL)
         # Translators: button that says the selected sound and its example.
-        hear = wx.Button(self, label=_("&Hear"))
+        hear = wx.Button(self, label=_("&Play"))
         hear.Bind(wx.EVT_BUTTON, lambda evt: self.hear())
         btns.Add(hear)
         # Translators: button that inserts the selected sound.
@@ -146,12 +147,15 @@ class EntryDialog(wx.Dialog):
         super().__init__(parent, title=title)
         self.info = info
         main = wx.BoxSizer(wx.VERTICAL)
+        # Translators: explains how phonemes are written in a replacement.
+        main.Add(wx.StaticText(self, label=_("In the replacement, write phonemes in X-SAMPA between ~~ and ~~.")),
+                 flag=wx.ALL, border=5)
         # Translators: label of an entry's pattern.
         main.Add(wx.StaticText(self, label=_("&Pattern:")), flag=wx.LEFT | wx.TOP, border=5)
         self.pattern = wx.TextCtrl(self, value=entry.pattern if entry else "", size=(420, -1))
         main.Add(self.pattern, flag=wx.EXPAND | wx.ALL, border=5)
         # Translators: label of an entry's replacement.
-        main.Add(wx.StaticText(self, label=_("&Replacement (phonemes go between ~~ and ~~):")),
+        main.Add(wx.StaticText(self, label=_("&Replacement:")),
                  flag=wx.LEFT | wx.TOP, border=5)
         self.replacement = wx.TextCtrl(self, value=entry.replacement if entry else "", size=(420, -1))
         main.Add(self.replacement, flag=wx.EXPAND | wx.ALL, border=5)
@@ -233,7 +237,7 @@ class EntryDialog(wx.Dialog):
             ui.message(_("Converted to phonemes. Add stress marks where needed."))
         elif done:
             # Translators: some words couldn't be converted.
-            ui.message(_("Converted {done} words; {left} stayed as they were.").format(done=done, left=left))
+            ui.message(_("Converted {done} words. {left} words not converted.").format(done=done, left=left))
         else:
             # Translators: nothing could be converted.
             ui.message(_("Nothing to convert."))
@@ -242,20 +246,20 @@ class EntryDialog(wx.Dialog):
         e = self.entry()
         if not e.pattern:
             # Translators: an entry needs a pattern.
-            gui.messageBox(_("Type the pattern to replace."), _("Classic Voices"), wx.OK, self)
+            gui.messageBox(_("Enter a pattern."), _("Classic Voices"), wx.OK, self)
             return
         if "\t" in e.pattern:
             e.pattern = e.pattern.replace("\t", " ")
             self.pattern.SetValue(e.pattern)
         if not e.replacement and gui.messageBox(
                 # Translators: asked when an entry's replacement is empty.
-                _("The replacement is empty: the voices will skip \"{pattern}\" entirely. That suits things like "
-                  "rows of box-drawing characters, not words. Save it anyway?").format(pattern=e.pattern),
+                _("The replacement is empty, so the voices will skip \"{pattern}\". Use an empty replacement for "
+                  "symbols such as box-drawing characters, not for words. Save the entry anyway?").format(pattern=e.pattern),
                 _("Classic Voices"), wx.YES_NO | wx.NO_DEFAULT | wx.ICON_WARNING, self) != wx.YES:
             return
         if e.replacement.count("~~") % 2 and not e.replacement.rstrip().endswith("~~~"):
             # Translators: the phonemes in a replacement aren't closed.
-            gui.messageBox(_("A phoneme span isn't closed: end it with ~~."), _("Classic Voices"), wx.OK, self)
+            gui.messageBox(_("A phoneme span is not closed. End the span with ~~."), _("Classic Voices"), wx.OK, self)
             return
         evt.Skip()
 
@@ -268,8 +272,11 @@ class SourceDialog(wx.Dialog):
         super().__init__(parent, title=_("Dictionary source"))
         repo, branch = cv_dicts.source(data)
         main = wx.BoxSizer(wx.VERTICAL)
+        # Translators: explains the repository field.
+        main.Add(wx.StaticText(self, label=_("Enter the repository as owner/name or as its GitHub address.")),
+                 flag=wx.ALL, border=5)
         # Translators: label of the repository field.
-        main.Add(wx.StaticText(self, label=_("GitHub &repository (owner/name or its address):")),
+        main.Add(wx.StaticText(self, label=_("GitHub &repository:")),
                  flag=wx.LEFT | wx.TOP, border=5)
         self.repo = wx.TextCtrl(self, value=repo, size=(360, -1))
         main.Add(self.repo, flag=wx.EXPAND | wx.ALL, border=5)
@@ -279,7 +286,7 @@ class SourceDialog(wx.Dialog):
         main.Add(self.branch, flag=wx.EXPAND | wx.ALL, border=5)
         row = wx.BoxSizer(wx.HORIZONTAL)
         # Translators: button going back to the usual repository.
-        default = wx.Button(self, label=_("&Default"))
+        default = wx.Button(self, label=_("Use &default"))
         default.Bind(wx.EVT_BUTTON, lambda evt: (self.repo.SetValue(cv_dicts.DEFAULT_REPO),
                                                  self.branch.SetValue(cv_dicts.DEFAULT_BRANCH)))
         row.Add(default)
@@ -292,7 +299,7 @@ class SourceDialog(wx.Dialog):
         self.chosen = cv_dicts.parse_repo(self.repo.GetValue())
         if not self.chosen:
             # Translators: the repository typed isn't one.
-            gui.messageBox(_("Type the repository as owner/name, for example nicopn/classicvoices-dicts."),
+            gui.messageBox(_("Enter the repository as owner/name, for example nicopn/classicvoices-dicts."),
                            _("Classic Voices"), wx.OK, self)
             return
         self.chosen_branch = self.branch.GetValue().strip() or cv_dicts.DEFAULT_BRANCH
@@ -372,9 +379,9 @@ class SignInDialog(wx.Dialog):
         self.stop = threading.Event()  # set when the dialog goes: the waiting thread gives up
         main = wx.BoxSizer(wx.VERTICAL)
         # Translators: label of the text explaining the GitHub sign-in.
-        main.Add(wx.StaticText(self, label=_("What to do:")), flag=wx.LEFT | wx.TOP, border=5)
+        main.Add(wx.StaticText(self, label=_("Instructions:")), flag=wx.LEFT | wx.TOP, border=5)
         # Translators: shown while the sign-in code is asked for.
-        self.text = wx.TextCtrl(self, value=_("Asking GitHub for a sign-in code..."),
+        self.text = wx.TextCtrl(self, value=_("Requesting a sign-in code from GitHub..."),
                                 style=wx.TE_MULTILINE | wx.TE_READONLY, size=(480, 100))
         main.Add(self.text, flag=wx.EXPAND | wx.ALL, border=5)
         btns = wx.BoxSizer(wx.HORIZONTAL)
@@ -416,9 +423,8 @@ class SignInDialog(wx.Dialog):
             return
         self.code = code
         # Translators: the GitHub sign-in instructions; {url} is GitHub's page, {code} the code to type there.
-        self.text.SetValue(_("Go to {url} and enter the code {code}. The Copy code and open GitHub button "
-                             "copies the code and opens that page. This window closes by itself once you've "
-                             "signed in.").format(url=code["verification_uri"], code=code["user_code"]))
+        self.text.SetValue(_("Go to {url} and enter the code {code}. Copy code and open GitHub copies the code "
+                             "and opens the page. This window closes when sign-in is complete.").format(url=code["verification_uri"], code=code["user_code"]))
         self.copyBtn.Enable()
         self.copyBtn.SetFocus()
         # Translators: announced when the sign-in code arrives.
@@ -440,7 +446,7 @@ class SignInDialog(wx.Dialog):
         if not self._alive():
             return
         # Translators: the sign-in didn't work; {why} is GitHub's reason.
-        msg = _("Couldn't sign in: {why}").format(why=why)
+        msg = _("Could not sign in: {why}").format(why=why)
         self.text.SetValue(msg)
         self.copyBtn.Disable()
         ui.message(msg)
@@ -469,7 +475,7 @@ class AskSignInDialog(wx.Dialog):
 
     def __init__(self, parent):
         # Translators: title of the question asked on closing the dictionaries with unpublished changes.
-        super().__init__(parent, title=_("Publish your changes?"))
+        super().__init__(parent, title=_("Publish changes?"))
         main = wx.BoxSizer(wx.VERTICAL)
         # Translators: the question asked on closing the dictionaries with unpublished changes.
         main.Add(wx.StaticText(self, label=_("Sign in to GitHub to publish your changes?")), flag=wx.ALL, border=10)
@@ -496,14 +502,14 @@ def publish_with_ui(parent, data, after=None):
     todo = cv_git.pending(data)
     if not todo:
         # Translators: title and text when there's nothing of the person's to publish.
-        _box(parent, _("You have no changes of your own that aren't published yet."), _("Nothing to Publish"))
+        _box(parent, _("You have no unpublished changes."), _("Nothing to Publish"))
         return
     git = cv_git.find_git() is not None
     if not git:
         if not cv_gh.configured():
             # Translators: no git and no GitHub sign-in in this build.
-            _box(parent, _("Publishing needs git, and publishing through GitHub isn't set up in this build yet. "
-                           "Your changes stay on this computer."), _("Couldn't Publish"), wx.OK | wx.ICON_WARNING)
+            _box(parent, _("Publishing requires git, and publishing through GitHub is not available in this build. "
+                           "Your changes are saved on this computer."), _("Publishing Failed"), wx.OK | wx.ICON_WARNING)
             return
         if not cv_gh.signed_in(data):
             if sign_in(parent, data):
@@ -513,7 +519,7 @@ def publish_with_ui(parent, data, after=None):
             return
     if _publishing:
         # Translators: Publish now pressed while publishing.
-        ui.message(_("Still publishing..."))
+        ui.message(_("Already publishing."))
         return
     _publishing = True
     # Translators: announced while the changes are published.
@@ -551,12 +557,12 @@ def _published(parent, data, todo, kind, n, err, target, url, after):
             publish_with_ui(parent, data, after)
     elif kind == "fork":
         # Translators: offered to someone who can't write to the dictionaries' repository; {repo} is it.
-        if _ask(parent, _("You can't publish to {repo}. Classic Voices can make your own copy of it (a fork) on "
-                          "GitHub and publish your changes there. To offer them for everyone, open a pull request "
-                          "from your copy on GitHub.").format(repo=source),
-                _("Publish to your own copy?"), _("&Make my copy"), _("Cancel")):
+        if _ask(parent, _("You do not have permission to publish to {repo}. Classic Voices can create a fork of the "
+                          "repository on your GitHub account and publish your changes there. To share the changes "
+                          "with everyone, open a pull request from your fork on GitHub.").format(repo=source),
+                _("Publish to your fork?"), _("&Create fork"), _("Cancel")):
             # Translators: announced while the person's copy of the repository is made.
-            ui.message(_("Making your copy..."))
+            ui.message(_("Creating fork..."))
 
             def make():
                 try:
@@ -566,34 +572,34 @@ def _published(parent, data, todo, kind, n, err, target, url, after):
                     wx.CallAfter(_install, parent, e.url)
                 except Exception as e:
                     wx.CallAfter(_box, parent, (getattr(e, "message", None) or str(e)) + "\n\n" +
-                                 _("Your changes stay on this computer."), _("Couldn't Publish"),
+                                 _("Your changes are saved on this computer."), _("Publishing Failed"),
                                  wx.OK | wx.ICON_WARNING)
             threading.Thread(target=make, daemon=True).start()
     elif kind == "install":
         _install(parent, url)
     elif err:
         # Translators: publishing failed; the reason comes first.
-        _box(parent, err + "\n\n" + _("Your changes stay on this computer."), _("Couldn't Publish"),
+        _box(parent, err + "\n\n" + _("Your changes are saved on this computer."), _("Publishing Failed"),
              wx.OK | wx.ICON_WARNING)
     elif not n:
         if target and target != source:
             # Translators: the person's copy of the repository has their changes already.
-            _box(parent, _("Your copy, {repo}, has all your changes already.").format(repo=target),
+            _box(parent, _("Your fork, {repo}, already has all your changes.").format(repo=target),
                  _("Nothing to Publish"))
         else:
-            _box(parent, _("You have no changes of your own that aren't published yet."), _("Nothing to Publish"))
+            _box(parent, _("You have no unpublished changes."), _("Nothing to Publish"))
     else:
         text = _summary(todo) + "."
         if target and target != source:
             # Translators: added when the changes went to the person's own copy of the repository.
-            text += " " + _("Published to your copy, {repo}.").format(repo=target)
+            text += " " + _("Published to your fork, {repo}.").format(repo=target)
         # Translators: title of the message after publishing.
         _box(parent, text, _("Dictionaries Published"))
 
 
 def _install(parent, url):
     # Translators: GitHub needs the Classic Voices app allowed on the person's account to make their copy.
-    if _ask(parent, _("To make your copy, GitHub needs Classic Voices allowed on your account. Choose All "
+    if _ask(parent, _("To create a fork, allow the Classic Voices app on your GitHub account. Select All "
                       "repositories, then publish again."), _("Allow Classic Voices on GitHub"),
             _("&Open GitHub"), _("Cancel")):
         webbrowser.open(url)
@@ -614,8 +620,8 @@ class DictsDialog(wx.Dialog):
         main = wx.BoxSizer(wx.VERTICAL)
         # Translators: explains the dialog.
         main.Add(wx.StaticText(self, label=_(
-            "While this dialog is open the voices use no dictionary, so you hear words as they read them by "
-            "themselves. Your entries work even with the community dictionaries turned off.")), flag=wx.ALL, border=5)
+            "While this dialog is open, the voices use no dictionary, so words are spoken without corrections. "
+            "Your own entries are used even when community dictionaries are turned off.")), flag=wx.ALL, border=5)
         # Translators: label of the choice of dictionary file.
         main.Add(wx.StaticText(self, label=_("Dictionary &file:")), flag=wx.LEFT | wx.TOP, border=5)
         self.names = self._names()
@@ -634,7 +640,7 @@ class DictsDialog(wx.Dialog):
         self.list = wx.ListCtrl(self, style=wx.LC_REPORT | wx.LC_SINGLE_SEL, size=(620, 300))
         # Translators: column headers of the entries list.
         for i, (h, w) in enumerate(((_("Pattern"), 150), (_("Replacement"), 200), (_("Type"), 110),
-                                    (_("Case"), 50), (_("Whose"), 110))):
+                                    (_("Case"), 50), (_("Origin"), 110))):
             self.list.InsertColumn(i, h, width=w)
         self.list.Bind(wx.EVT_LIST_ITEM_SELECTED, lambda evt: self.update_buttons())
         self.list.Bind(wx.EVT_LIST_ITEM_ACTIVATED, lambda evt: self.onEdit(None))
@@ -644,12 +650,12 @@ class DictsDialog(wx.Dialog):
         self.addBtn = wx.Button(self, label=_("&Add..."))
         self.editBtn = wx.Button(self, label=_("E&dit..."))
         self.removeBtn = wx.Button(self, label=_("&Remove"))
-        self.restoreBtn = wx.Button(self, label=_("Res&tore the community's"))
+        self.restoreBtn = wx.Button(self, label=_("Res&tore community entry"))
         self.sourceBtn = wx.Button(self, label=_("&Source..."))
         # Translators: button fetching the newest community dictionaries now.
-        self.fetchBtn = wx.Button(self, label=_("Download the &latest dictionaries"))
+        self.fetchBtn = wx.Button(self, label=_("&Update dictionaries"))
         # Translators: button publishing the person's changes now (with git, or through GitHub).
-        self.publishBtn = wx.Button(self, label=_("&Publish now"))
+        self.publishBtn = wx.Button(self, label=_("&Publish"))
         # Without git: signing in to GitHub (its API publishes); its label says which way it goes
         self.githubBtn = wx.Button(self, label=_("Sign in to &GitHub"))
         self.githubBtn.Show(cv_git.find_git() is None and cv_gh.configured())
@@ -702,7 +708,7 @@ class DictsDialog(wx.Dialog):
         self.list.DeleteAllItems()
         kinds = {0: _("Anywhere"), 1: _("Regular expression"), 2: _("Whole word")}
         # Translators: who an entry is from, in the entries list.
-        whose = {"community": _("Community"), "added": _("Yours"), "changed": _("Yours (changed)"),
+        whose = {"community": _("Community"), "added": _("Added by you"), "changed": _("Changed by you"),
                  "removed": _("Removed by you")}
         for i, r in enumerate(self.rows):
             e = r.entry
@@ -730,7 +736,7 @@ class DictsDialog(wx.Dialog):
 
     def onAdd(self, evt):
         # Translators: title of the dialog adding an entry.
-        d = EntryDialog(self, _("Add an entry"), None, self.info)
+        d = EntryDialog(self, _("Add entry"), None, self.info)
         if d.ShowModal() == wx.ID_OK:
             e = d.entry()
             cv_dicts.put(self.data, self.name, e)
@@ -742,7 +748,7 @@ class DictsDialog(wx.Dialog):
         if r is None:
             return
         # Translators: title of the dialog editing an entry.
-        d = EntryDialog(self, _("Edit the entry"), r.entry, self.info)
+        d = EntryDialog(self, _("Edit entry"), r.entry, self.info)
         if d.ShowModal() == wx.ID_OK:
             e = d.entry()
             cv_dicts.put(self.data, self.name, e, old_key=r.entry.key)
@@ -756,7 +762,7 @@ class DictsDialog(wx.Dialog):
         cv_dicts.remove(self.data, self.name, r.entry.key)
         self.fill(r.entry.key)
         # Translators: announced when an entry was taken out.
-        ui.message(_("Removed"))
+        ui.message(_("Entry removed"))
 
     def onRestore(self, evt):
         r = self.selected()
@@ -765,7 +771,7 @@ class DictsDialog(wx.Dialog):
         cv_dicts.restore(self.data, self.name, r.entry.key)
         self.fill(r.entry.key)
         # Translators: announced when an entry went back to the community's.
-        ui.message(_("Restored"))
+        ui.message(_("Entry restored"))
 
     def onSource(self, evt):
         d = SourceDialog(self, self.data)
@@ -775,8 +781,8 @@ class DictsDialog(wx.Dialog):
             def done(ok):
                 wx.CallAfter(self.fill)
                 # Translators: after the dictionaries were fetched from another repository (or not).
-                wx.CallAfter(ui.message, _("Dictionaries fetched.") if ok else
-                             _("The dictionaries couldn't be fetched from there."))
+                wx.CallAfter(ui.message, _("Dictionaries downloaded.") if ok else
+                             _("Could not download the dictionaries from this source."))
             cv_dicts.refresh_all(self.data, force=True, done=done)
         d.Destroy()
 
@@ -784,7 +790,7 @@ class DictsDialog(wx.Dialog):
         """The newest files from the source now (they're otherwise fetched every few hours)."""
         self.fetchBtn.Disable()
         # Translators: announced while the dictionaries are downloaded.
-        ui.message(_("Downloading the latest dictionaries..."))
+        ui.message(_("Updating dictionaries..."))
 
         def done(ok):
             def show():
@@ -797,14 +803,14 @@ class DictsDialog(wx.Dialog):
                 text = cv_dicts.last_changes.text() if ok else None
                 if not ok:
                     # Translators: the dictionaries couldn't be downloaded.
-                    gui.messageBox(_("The dictionaries couldn't be downloaded. Check the connection and try again."),
+                    gui.messageBox(_("Could not download the dictionaries. Check your internet connection and try again."),
                                    _("Classic Voices"), wx.OK | wx.ICON_WARNING, self)
                 elif text:
                     # Translators: title of the message saying what a download changed.
                     gui.messageBox(text, _("Dictionaries Updated"), wx.OK | wx.ICON_INFORMATION, self)
                 else:
                     # Translators: a download changed nothing.
-                    gui.messageBox(_("Nothing has changed since the last download."), _("Dictionaries Up to Date"),
+                    gui.messageBox(_("No changes since the last download."), _("Dictionaries Up to Date"),
                                    wx.OK | wx.ICON_INFORMATION, self)
             wx.CallAfter(show)
         cv_dicts.refresh_all(self.data, force=True, done=done)
@@ -881,12 +887,12 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             # Translators: the item in NVDA's Preferences > Speech dictionaries menu that opens the Classic Voices
             # pronunciation dictionaries (NVDA's own items there use D, V and T as access keys).
             self.item = self.menu.Append(wx.ID_ANY, _("&Classic Voices pronunciation dictionaries..."),
-                                         _("Edit the pronunciation dictionaries of the Classic Voices"))
+                                         _("Edit Classic Voices pronunciation dictionaries"))
         else:
             self.menu = gui.mainFrame.sysTrayIcon.toolsMenu
             # Translators: the Tools menu item that opens the pronunciation dictionaries.
             self.item = self.menu.Append(wx.ID_ANY, _("Classic Voices pronunciation &dictionaries..."),
-                                         _("Edit the pronunciation dictionaries of the Classic Voices"))
+                                         _("Edit Classic Voices pronunciation dictionaries"))
         gui.mainFrame.sysTrayIcon.Bind(wx.EVT_MENU, self.onOpen, self.item)
         # The person's changes are published once a day where git can push them (gitsync.py), or without git
         # through GitHub's API once signed in (ghpublish.py); checked hourly, the first time a few minutes after

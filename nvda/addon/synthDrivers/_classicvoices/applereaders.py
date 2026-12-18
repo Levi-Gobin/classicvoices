@@ -139,7 +139,7 @@ class Volume(object):
         if len(tree) < 14:
             return
         if len(tree) < logical:
-            raise SystemExit("a B-tree is truncated -- image incomplete?")
+            raise SystemExit("a B-tree is truncated; the image may be incomplete")
         node_size = struct.unpack(">H", tree[32:34])[0]
         node = struct.unpack(">I", tree[24:28])[0]
         seen = set()
@@ -268,7 +268,7 @@ class Volume(object):
                 chunk = rsrc[head + 4 + off:head + 4 + off + ln]
                 out += chunk[1:] if chunk[:1] == b"\xff" else zlib.decompress(chunk)
             return bytes(out[:size])
-        raise SystemExit("%s uses HFS+ compression type %d, which this reader can't expand" % (entry[0], ctype))
+        raise SystemExit("%s uses HFS+ compression type %d, which is not supported" % (entry[0], ctype))
 
     # -- lookup -----------------------------------------------------------
     def entry(self, path):
@@ -549,9 +549,9 @@ class UDIFReader(io.RawIOBase):
             data = _adc(self.f.read(srclen), length)
         elif kind == LZFSE:
             raise SystemExit(
-                "this image uses LZFSE compression, which needs a decoder "
-                "Python does not ship.  10.7 does not use it, so this is "
-                "probably a later system than Lion.")
+                "This image uses LZFSE compression, which is not supported. "
+                "Mac OS X 10.7 does not use LZFSE, so this image is "
+                "probably from a later system than Lion.")
         else:
             raise SystemExit("unknown blkx chunk type 0x%08x" % kind)
         if len(data) < length:
@@ -708,7 +708,7 @@ def open_image(path, what=None):
         f.seek(size - 512)
         if f.read(4) != b"koly":
             raise SystemExit(
-                "%s is not a disc image this can read: it has no Apple "
+                "%s is not a supported disc image: it has no Apple "
                 "partition map, no HFS+ volume and no UDIF trailer." % what)
         udif = UDIFReader(f, size, what)
         base = find_hfs(lambda o, n: (udif.seek(o), udif.read(n))[1],

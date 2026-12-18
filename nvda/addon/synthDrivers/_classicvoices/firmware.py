@@ -315,7 +315,7 @@ def _copy_tree(vol, entry, dest, progress=None, skip=None):
             _copy_tree(vol, child, sub, progress)
         else:
             if progress:
-                progress("copying %s" % name, None)
+                progress("Copying %s" % name, None)
             _copy_entry(vol, child, sub)
 
 
@@ -521,7 +521,7 @@ def identify_ipsw(path):
         names = z.namelist()
         manifest = next((n for n in ("BuildManifest.plist", "Restore.plist") if n in names), None)
         if not manifest:
-            raise ImportError_("no BuildManifest/Restore.plist: not an IPSW?")
+            raise ImportError_("not an IPSW file (no BuildManifest.plist or Restore.plist)")
         import plistlib
         pl = plistlib.loads(z.read(manifest))
         build = pl.get("ProductBuildVersion")
@@ -529,10 +529,10 @@ def identify_ipsw(path):
     if build not in SUPPORTED:
         wanted = ", ".join("%s (%s, %s)" % (v[2], k, v[1]) for k, v in SUPPORTED.items())
         raise ImportError_(
-            "build %s is not one Classic Voices runs. Supply one of: %s" % (build, wanted))
+            "Classic Voices does not support build %s. Supported builds: %s" % (build, wanted))
     key, device, nice = SUPPORTED[build]
     if device not in devices:
-        raise ImportError_("this IPSW is for %s; %s needs the %s build"
+        raise ImportError_("This IPSW is for %s. %s requires the %s build."
                            % (", ".join(devices), nice, device))
     return key, build, device, nice
 

@@ -51,14 +51,14 @@ def _check_now():
     except Exception as e:
         log.debugWarning("Classic Voices: update check failed", exc_info=True)
         # Translators: the update check failed; %s says why.
-        wx.CallAfter(gui.messageBox, _("Classic Voices couldn't check for updates: %s.") % e,
+        wx.CallAfter(gui.messageBox, _("Could not check for Classic Voices updates: %s") % e,
                      _("Classic Voices update"), wx.OK | wx.ICON_ERROR)
         return
     if found:
         wx.CallAfter(_offer, *found)
     else:
         # Translators: no newer version; %s is this one.
-        wx.CallAfter(gui.messageBox, _("Classic Voices %s is the newest version.") % cv_update.VERSION,
+        wx.CallAfter(gui.messageBox, _("Classic Voices %s is the latest version.") % cv_update.VERSION,
                      _("Classic Voices update"), wx.OK | wx.ICON_INFORMATION)
 
 
@@ -66,14 +66,14 @@ def _offer(version, url, assets):
     asset = assets.get(ASSET)
     if not asset:
         # Translators: asked when a newer Classic Voices is available; %s is its version.
-        if gui.messageBox(_("Classic Voices %s is available. Open its download page?") % version,
+        if gui.messageBox(_("Classic Voices %s is available. Open the download page?") % version,
                           # Translators: title of the new version message.
                           _("Classic Voices update"), wx.YES_NO | wx.ICON_INFORMATION) == wx.YES:
             os.startfile(url)
         return
     # Translators: asked when a newer Classic Voices is available; %s is its version.
-    if gui.messageBox(_("Classic Voices %s is available. Download and install it now? NVDA restarts "
-                        "afterwards.") % version,
+    if gui.messageBox(_("Classic Voices %s is available. Download and install now? NVDA restarts "
+                        "after installation.") % version,
                       _("Classic Voices update"), wx.YES_NO | wx.ICON_INFORMATION) != wx.YES:
         return
     # Translators: announced while the new version downloads; %s is its version.
@@ -94,7 +94,7 @@ def _download(version, url, asset):
 
 def _failed(url, error):
     # Translators: the update couldn't be downloaded; %s says why.
-    if gui.messageBox(_("The new Classic Voices couldn't be downloaded: %s. Open its download page?") % error,
+    if gui.messageBox(_("Could not download the update: %s. Open the download page?") % error,
                       _("Classic Voices update"), wx.YES_NO | wx.ICON_ERROR) == wx.YES:
         os.startfile(url)
 
@@ -112,7 +112,7 @@ def _install(path, url):
     try:
         os.startfile(path)  # an installed NVDA opens .nvda-addon files itself
     except OSError:
-        _failed(url, _("NVDA couldn't install it"))
+        _failed(url, _("NVDA could not install the add-on"))
 
 
 class GlobalPlugin(globalPluginHandler.GlobalPlugin):
@@ -123,13 +123,13 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         tools = gui.mainFrame.sysTrayIcon.toolsMenu
         # Translators: the Tools menu item that asks GitHub for a newer Classic Voices.
         self.item = tools.Append(wx.ID_ANY, _("Check for Classic Voices &updates"),
-                                 _("Ask GitHub now whether a newer Classic Voices is out"))
+                                 _("Check GitHub for a newer version of Classic Voices"))
         gui.mainFrame.sysTrayIcon.Bind(wx.EVT_MENU, self.onCheck, self.item)
         # The update channel: stable releases, or the build of every change on the dev branch.
         # Translators: a checkable Tools menu item: updates come from the development builds. (No access key: D is
         # the dictionaries', and the Tools menu has one item per key.)
         self.devItem = tools.AppendCheckItem(wx.ID_ANY, _("Classic Voices development builds"),
-                                             _("Update to the build of every change, not just the releases"))
+                                             _("Offer development builds as updates, in addition to releases"))
         self.devItem.Check(cv_update.channel(cv_paths.data_root()) == "dev")
         gui.mainFrame.sysTrayIcon.Bind(wx.EVT_MENU, self.onChannel, self.devItem)
 
@@ -141,8 +141,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             log.debugWarning("Classic Voices: saving the update channel failed", exc_info=True)
             return
         # Translators: announced when the update channel changes.
-        ui.message(_("Development builds on: checking now.") if dev else
-                   _("Development builds off: only releases from now on."))
+        ui.message(_("Development builds enabled. Checking for updates.") if dev else
+                   _("Development builds disabled. Only releases are offered."))
         if dev:
             threading.Thread(target=_check_now, name="ClassicVoicesUpdate", daemon=True).start()
 
