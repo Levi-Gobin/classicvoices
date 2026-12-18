@@ -174,9 +174,9 @@ final class MacDownloads {
         let paths = VoiceStore.shared.snapshot.paths
         let left = folders.filter { paths.contains("\(v.era)/\($0)") }.sorted()
         if let failure {
-            errors[v.id] = "Couldn\u{2019}t delete \(v.name): \(failure)"
+            errors[v.id] = "Could not delete \(v.name): \(failure)"
         } else if !left.isEmpty {
-            errors[v.id] = "Couldn\u{2019}t delete \(left.joined(separator: " and ")): still there after deleting."
+            errors[v.id] = "Could not delete \(left.joined(separator: " and "))."
         }
         AppLog.write("delete \(v.era) \(v.name): " + (failure.map { "failed: \($0)" } ?? (left.isEmpty ? "done" : "still there: \(left)")))
         refresh()
@@ -199,7 +199,7 @@ final class MacDownloads {
         }, progress: progress)
         guard !folders.isEmpty else {
             let why = part == .compact ? "This download has no compact voice."
-                : part == .premium ? "This download has no premium voice." : "No voice in package"
+                : part == .premium ? "This download has no premium voice." : "The package contains no voice."
             throw NSError(domain: "ClassicVoices", code: 4, userInfo: [NSLocalizedDescriptionKey: why])
         }
         var job = VoiceStore.Job()

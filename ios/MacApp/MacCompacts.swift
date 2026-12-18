@@ -91,7 +91,7 @@ enum MacCompacts {
 
     /// Every compact of `era` into root/<era>/<Name>Compact/. Blocks.
     static func fetch(_ era: String, into root: URL, progress: @escaping EngineImport.Progress) throws {
-        guard let r = recipe[era], let url = URL(string: r.url) else { throw CompactsError("There\u{2019}s no Mac OS X release called \(era).") }
+        guard let r = recipe[era], let url = URL(string: r.url) else { throw CompactsError("No Mac OS X release named \(era).") }
         let total = downloadSize(era)
         progress("Downloading the \(r.name) compact voices (\(total / 1_000_000) MB)", 0)
         var spans: [(offset: UInt64, data: Data)] = []
@@ -114,10 +114,10 @@ enum MacCompacts {
         var want = r.voices
         for f in r.files { want[f.voice] = Voice(sha256: f.sha256, locale: f.locale) }
         for (voice, info) in want {
-            guard let d = found[voice] else { throw CompactsError("\(voice) isn\u{2019}t in the \(r.name) installer.") }
+            guard let d = found[voice] else { throw CompactsError("\(voice) is not in the \(r.name) installer.") }
             var h = SHA256Stream()
             h.update(d)
-            guard h.hex == info.sha256 else { throw CompactsError("\(voice) from the \(r.name) installer isn\u{2019}t the one expected.") }
+            guard h.hex == info.sha256 else { throw CompactsError("\(voice) from the \(r.name) installer does not match the expected file.") }
         }
         let fm = FileManager.default
         let dir = root.appendingPathComponent(era, isDirectory: true)
@@ -173,7 +173,7 @@ enum MacCompacts {
                     }
                 }
             }
-            guard out.count == n else { throw CompactsError("The voices\u{2019} recipe doesn\u{2019}t cover what it reads.") }
+            guard out.count == n else { throw CompactsError("The voice recipe does not match the downloaded data.") }
             return out
         }
 
@@ -185,7 +185,7 @@ enum MacCompacts {
             case 0x00000000, 0x00000002: data = Data(count: length)
             case 0x00000001: data = try read(parent, c[3], Int(c[4]))
             case 0x80000005: data = try inflate(read(parent, c[3], Int(c[4])), raw: false, dictionary: nil, size: length)
-            default: throw CompactsError("A disk image chunk of type \(String(kind, radix: 16)).")
+            default: throw CompactsError("Unsupported disk image chunk type \(String(kind, radix: 16)).")
             }
             if data.count < length { data.append(Data(count: length - data.count)) }
             cache[stream] = (i, data)
@@ -212,7 +212,7 @@ enum MacCompacts {
             return try inflate(shifted, raw: true, dictionary: Data(count: 32768), size: nil)
         }
         // bzip2 blocks between two bit offsets, made a stream of their own
-        guard let bits = e.bits, bits.count == 2, let crc = e.crc, let level = e.level else { throw CompactsError("The voices\u{2019} recipe is incomplete.") }
+        guard let bits = e.bits, bits.count == 2, let crc = e.crc, let level = e.level else { throw CompactsError("The voice recipe is incomplete.") }
         let a = bits[0], b = bits[1]
         var stream = Data(Array("BZh".utf8) + [UInt8(0x30 + level)])
         let whole = (b - a) / 8

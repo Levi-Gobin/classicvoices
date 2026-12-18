@@ -218,12 +218,12 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
         if let http = task.response as? HTTPURLResponse, http.statusCode != 200 {
             target?.0.downloadFinished(target!.1, .failure(NSError(
                 domain: "ClassicVoices", code: 3,
-                userInfo: [NSLocalizedDescriptionKey: "Apple's server answered HTTP \(http.statusCode)"])))
+                userInfo: [NSLocalizedDescriptionKey: "Apple's server returned HTTP \(http.statusCode)"])))
             return
         }
         guard let file else {
             target?.0.downloadFinished(target!.1, .failure(NSError(
-                domain: "ClassicVoices", code: 5, userInfo: [NSLocalizedDescriptionKey: "The download couldn't be saved"])))
+                domain: "ClassicVoices", code: 5, userInfo: [NSLocalizedDescriptionKey: "The download could not be saved"])))
             return
         }
         if let target { target.0.downloadFinished(target.1, .success(file)) } else { try? FileManager.default.removeItem(at: file) }

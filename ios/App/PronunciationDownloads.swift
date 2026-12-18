@@ -80,9 +80,9 @@ final class PronunciationDownloads {
     /// Catalog, then each language's archive, into staging/Pronunciation/<language>/.
     nonisolated private static func fetch(progress: @escaping @Sendable (Int, Int) -> Void) async throws {
         let (data, response) = try await URLSession.shared.data(from: PronunciationPacks.catalog)
-        if let http = response as? HTTPURLResponse, http.statusCode != 200 { throw failure("Apple's server answered HTTP \(http.statusCode)") }
+        if let http = response as? HTTPURLResponse, http.statusCode != 200 { throw failure("Apple's server returned HTTP \(http.statusCode)") }
         guard let plist = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
-              let all = plist["Assets"] as? [[String: Any]] else { throw failure("Apple's pronunciation catalog couldn't be read") }
+              let all = plist["Assets"] as? [[String: Any]] else { throw failure("Apple's pronunciation catalog could not be read") }
         let assets: [Asset] = all.compactMap { a in
             guard (a["_CompatibilityVersion"] as? Int) == PronunciationPacks.compatibilityVersion,
                   let language = (a["Languages"] as? [String])?.first,
@@ -102,7 +102,7 @@ final class PronunciationDownloads {
             try Task.checkCancellation()
             let (file, resp) = try await URLSession.shared.download(from: a.url)
             defer { try? fm.removeItem(at: file) }
-            if let http = resp as? HTTPURLResponse, http.statusCode != 200 { throw failure("Apple's server answered HTTP \(http.statusCode)") }
+            if let http = resp as? HTTPURLResponse, http.statusCode != 200 { throw failure("Apple's server returned HTTP \(http.statusCode)") }
             let zip = try Data(contentsOf: file)
             guard Data(Insecure.SHA1.hash(data: zip)) == a.sha1 else { throw failure("Checksum mismatch (\(a.language))") }
             let unpacked = staging.appendingPathComponent("unpack-\(a.language)")

@@ -51,7 +51,7 @@ enum InstallerPackage {
         } else if magic == Data("BZh".utf8) {
             try Bunzip2.stream(from: r, count: length, into: sink.feed, progress: progress)
         } else {
-            throw MacVoicePackage.PackageError.corrupt("\(name) uses a compression Classic Voices can\u{2019}t read")
+            throw MacVoicePackage.PackageError.corrupt("\(name) uses a compression format that Classic Voices cannot read")
         }
     }
 

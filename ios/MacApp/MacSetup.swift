@@ -157,8 +157,8 @@ struct MacSetupSection: View {
 
     var body: some View {
         if setup.running || setup.error != nil || setup.needed {
-            PageSection("Getting Classic Voices ready") {
-                Text("Classic Voices gets its voices the first time it opens: the iPhone firmware they shipped in, from Apple\u{2019}s servers, and the MacinTalk voices from old Mac OS X install discs kept on archive.org and at Apple, about 12 GB in all. Then it makes them fast on this Mac. You can keep using the app meanwhile.")
+            PageSection("Setup") {
+                Text("On first launch, Classic Voices downloads its voices: the iPhone firmware that included them, from Apple\u{2019}s servers, and the MacinTalk voices from Mac OS X install discs on archive.org and Apple\u{2019}s servers, about 12 GB in total. Classic Voices then builds fast code for the voices on this Mac. The app can be used during setup.")
                     .fixedSize(horizontal: false, vertical: true)
                 if let status = setup.status {
                     if let f = setup.fraction {
@@ -172,7 +172,7 @@ struct MacSetupSection: View {
                     Text(error).foregroundStyle(.red)
                     Button("Try Again") { setup.start() }
                 } else if !setup.running {
-                    Button("Get the Voices") { setup.start() }
+                    Button("Download Voices") { setup.start() }
                 }
             }
         }

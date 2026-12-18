@@ -153,7 +153,7 @@ final class SiriDownloads {
         try ZipExtractor.extract(zip, to: staging)
         let payload = staging.appendingPathComponent("AssetData")
         guard fm.fileExists(atPath: payload.appendingPathComponent("broker.hdr").path) else {
-            throw NSError(domain: "ClassicVoices", code: 2, userInfo: [NSLocalizedDescriptionKey: "The archive had no voice in it"])
+            throw NSError(domain: "ClassicVoices", code: 2, userInfo: [NSLocalizedDescriptionKey: "The archive contains no voice"])
         }
         try Data((v.locale + "\n").utf8).write(to: payload.appendingPathComponent("locale"))
         let folder = staging.appendingPathComponent(v.folder)

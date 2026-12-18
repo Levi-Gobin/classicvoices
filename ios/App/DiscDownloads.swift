@@ -254,7 +254,7 @@ final class DiscDownloads {
     /// The package, read through every disc on the way to it.
     nonisolated private static func package(_ v: Voice, on src: RandomAccess) throws -> RandomAccess {
         func volume(_ disk: DiskImage) throws -> HFSVolume {
-            guard let base = try disk.hfsVolumes().first else { throw DiscError("The \(v.server) disc for \(v.name) has no Mac volume on it.") }
+            guard let base = try disk.hfsVolumes().first else { throw DiscError("The \(v.server) disc for \(v.name) has no Mac volume.") }
             return try HFSVolume(disk, at: base)
         }
         var vol = try volume(DiskImage(src))
@@ -263,7 +263,7 @@ final class DiscDownloads {
             switch step {
             case .file(let p):
                 guard let f = try vol.files(where: { $0 == p }).first else {
-                    throw DiscError("\(p) isn\u{2019}t on the \(v.server) disc for \(v.name) any more.")
+                    throw DiscError("\(p) is no longer on the \(v.server) disc for \(v.name).")
                 }
                 current = vol.source(f)
             case .disc(let name):
@@ -329,7 +329,7 @@ final class DiscDownloads {
     nonisolated private static func unpack(_ v: Voice, progress: @escaping (Double) -> Void) throws {
         let fm = FileManager.default
         let dir = dir(v)
-        guard let plan = loadPlan(v) else { throw DiscError("The download of \(v.name) was lost; download him again.") }
+        guard let plan = loadPlan(v) else { throw DiscError("The download of \(v.name) was lost. Download the voice again.") }
         let src = try SparseSource(dir, plan)
         let pkg = try package(v, on: src)
         let tree = dir.appendingPathComponent("tree")
@@ -340,7 +340,7 @@ final class DiscDownloads {
                                      progress: progress)
         let voice = tree.appendingPathComponent(prefix)
         guard fm.fileExists(atPath: voice.appendingPathComponent("Contents/Resources/VoiceDescription").path) else {
-            throw DiscError("\(v.name) wasn\u{2019}t in the package on the \(v.server) disc.")
+            throw DiscError("\(v.name) is not in the package on the \(v.server) disc.")
         }
         if let scratch {
             let to = scratch.appendingPathComponent("\(v.gen)-\(v.folder)")
@@ -410,7 +410,7 @@ final class PartDownloader: NSObject, URLSessionDownloadDelegate, @unchecked Sen
         if (error as? URLError)?.code == .cancelled { return }
         let code = (task.response as? HTTPURLResponse)?.statusCode ?? 0
         let server = task.originalRequest?.url?.host?.hasSuffix("archive.org") == true ? "archive.org" : "The server"
-        j.done(j.saved ? nil : error ?? DiscDownloads.DiscError("\(server) answered HTTP \(code)"))
+        j.done(j.saved ? nil : error ?? DiscDownloads.DiscError("\(server) returned HTTP \(code)"))
     }
 }
 
@@ -436,7 +436,7 @@ final class HTTPSource: RandomAccess, @unchecked Sendable {
         guard let http = response as? HTTPURLResponse, http.statusCode == 206,
               let range = http.value(forHTTPHeaderField: "Content-Range"), let total = range.split(separator: "/").last.flatMap({ UInt64($0) }),
               let resolved = http.url
-        else { throw DiscDownloads.DiscError("\(url.host ?? "The server") didn\u{2019}t answer as expected.") }
+        else { throw DiscDownloads.DiscError("\(url.host ?? "The server") returned an unexpected response.") }
         self.url = resolved
         size = total
     }
@@ -534,7 +534,7 @@ final class SparseSource: RandomAccess {
     private func block(_ b: UInt64) throws -> Data {
         if let c = cached, c.0 == b { return c.1 }
         guard let d = try? Data(contentsOf: dir.appendingPathComponent("blocks/\(b)")) else {
-            throw DiscDownloads.DiscError("The disc changed on the server while it downloaded; download again.")
+            throw DiscDownloads.DiscError("The disc changed on the server during the download. Download the voice again.")
         }
         cached = (b, d)
         return d

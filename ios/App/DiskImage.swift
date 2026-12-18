@@ -106,7 +106,7 @@ final class DiskImage: RandomAccess {
         let xml = try src.read(at: xmlOffset, count: Int(xmlLength))
         guard let plist = try PropertyListSerialization.propertyList(from: xml, format: nil) as? [String: Any],
               let rf = plist["resource-fork"] as? [String: Any], let blkx = rf["blkx"] as? [[String: Any]]
-        else { throw ImageError.unreadable("That disk image has no table of its contents.") }
+        else { throw ImageError.unreadable("The disk image has no table of contents.") }
         var total: UInt64 = 0
         for entry in blkx {
             guard let d = entry["Data"] as? Data, d.count >= 204, d.prefix(4) == Data("mish".utf8) else { continue }
@@ -245,9 +245,9 @@ final class DiskImage: RandomAccess {
         case 0x8000_0004:  // ADC
             produced = adc(packed, into: &out)
         default:
-            throw ImageError.unreadable("That disk image is compressed in a way Classic Voices can\u{2019}t read (\(String(type, radix: 16))).")
+            throw ImageError.unreadable("The disk image uses a compression format that Classic Voices cannot read (\(String(type, radix: 16))).")
         }
-        guard produced == size else { throw ImageError.unreadable("Part of that disk image didn\u{2019}t unpack; the file may be damaged.") }
+        guard produced == size else { throw ImageError.unreadable("Part of the disk image could not be unpacked. The file may be damaged.") }
         return out
     }
 
@@ -349,7 +349,7 @@ final class HFSVolume {
         self.base = base
         let vh = try disk.read(at: base + 1024, count: 512)
         blockSize = UInt64(vh.be32(40))
-        guard blockSize >= 512 else { throw DiskImage.ImageError.unreadable("That disc\u{2019}s volume is damaged.") }
+        guard blockSize >= 512 else { throw DiskImage.ImageError.unreadable("The disc volume is damaged.") }
         catalog = Self.fork(vh, at: 272)
         overflow = Self.fork(vh, at: 192)
         attributesFile = Self.fork(vh, at: 352)
@@ -539,7 +539,7 @@ final class HFSVolume {
             }
             return out.prefix(size)
         default:
-            throw DiskImage.ImageError.unreadable("\(file.path) uses HFS+ compression type \(type), which can't be read here.")
+            throw DiskImage.ImageError.unreadable("\(file.path) uses HFS+ compression type \(type), which cannot be read.")
         }
     }
 

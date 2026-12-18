@@ -513,7 +513,8 @@ struct PlatformTab: View {
                 Text(crumbs.joined(separator: " › "))
                     .font(.headline)
                     .lineLimit(1).truncationMode(.head)
-                    .accessibilityLabel("Current location: \(crumbs.joined(separator: ", "))")
+                    .accessibilityLabel("Location")
+                    .accessibilityValue(crumbs.joined(separator: ", "))
                 Spacer()
             }
             .padding(12)
@@ -614,9 +615,11 @@ struct PlatformTab: View {
             }
             PageSection(nil) {
                 if platform == .macOS {
-                    OpenButton(title: "Add from Files", detail: "MacinTalk from your own Mac OS X") { open(.addFiles) }
+                    OpenButton(title: "Add from Files", detail: "MacinTalk voices from Mac OS X files", label: "Add from Files",
+                               hint: "Adds MacinTalk voices from your own Mac OS X speech files.") { open(.addFiles) }
                 }
-                OpenButton(title: "Diagnostics", detail: "a report to send if voices don\u{2019}t work") { open(.diagnostics) }
+                OpenButton(title: "Diagnostics", detail: "Report for troubleshooting voices", label: "Diagnostics",
+                           hint: "Creates a report to send when voices do not work.") { open(.diagnostics) }
             }
             }
         }
@@ -627,12 +630,12 @@ struct PlatformTab: View {
         guard let v = versions.first(where: { $0.id == versionID }),
               let gen = v.builds.first(where: { $0.hasPrefix("mt") }) else { return nil }
         if !VoiceCatalog.hasMacinTalkEngine(gen) {
-            return "\(v.name)\u{2019}s MacinTalk voices aren\u{2019}t in this build of Classic Voices (a build on GitHub brings them). Add Apple\u{2019}s speech files from Mac OS X \(v.number) \(v.name) with Add from Files below."
+            return "This build of Classic Voices does not include the \(v.name) MacinTalk voices. Builds from GitHub include them. To add them, use Add from Files with Apple\u{2019}s speech files from Mac OS X \(v.number) \(v.name)."
         }
         guard let alex = DiscDownloads.catalog.first(where: { $0.gen == gen }),
               library.item(VoiceCatalog.Entry(build: gen, buildName: v.name, version: v.number, language: "en-US", name: alex.name,
                                               macDir: alex.name, macinTalk: true).identifier)?.isInstalled == false else { return nil }
-        return "Alex doesn\u{2019}t come with the app: at several hundred megabytes, he downloads on his own from Mac OS X \(v.name)\u{2019}s install disc (\(alex.server))."
+        return "Alex is not included in the app because of its size (several hundred megabytes). Alex is downloaded separately from the Mac OS X \(v.name) install disc (\(alex.server))."
     }
 }
 
@@ -681,6 +684,7 @@ struct OpenButton: View {
     var label: String? = nil  // what VoiceOver reads; title and detail by default
     var value: String? = nil  // progress: VoiceOver watches it and reads it at its own pace
     var opens = true          // shows the disclosure chevron
+    var hint: String? = nil   // what the row does, read after its label
     let action: () -> Void
 
     var body: some View {
@@ -711,6 +715,7 @@ struct OpenButton: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label ?? [title, detail].compactMap { $0 }.joined(separator: ", "))
         .accessibilityValue(value ?? "")
+        .accessibilityHint(hint ?? "")
         .accessibilityAddTraits(value == nil ? .isButton : [.isButton, .updatesFrequently])
     }
 }
@@ -727,7 +732,7 @@ private struct VoiceButtons: View {
         // on its own looks like the tap did nothing; say why.
         let failed = items.compactMap { item in library.error(item).map { "\(item.name): \($0)" } }
         if !failed.isEmpty {
-            PageSection("Download problem") {
+            PageSection("Download Errors") {
                 ForEach(failed, id: \.self) { Text($0).foregroundStyle(.red) }
                 Button("Dismiss") { library.dismissErrors() }
             }
@@ -780,13 +785,13 @@ private struct VoiceRow: View {
             }
             ForEach(library.downloadChoices(item), id: \.label) { c in Button(c.label) { c.run() } }
             if state.isAvailable, let entry = item.entry {
-                Button("Play sample") {
+                Button("Play Sample") {
                     SamplePlayer.shared.stop()
                     DirectPlayer.shared.speak(item.greeting, voiceKey: entry.key, rate: 100, rules: library.rules(for: item),
                                               rulesPack: library.rulesPack(for: item), settings: library.settings)
                 }
             } else if let sample = SamplePlayer.url(for: item.id) {
-                Button("Play sample") {
+                Button("Play Sample") {
                     DirectPlayer.shared.stop()
                     SamplePlayer.shared.play(sample)
                 }
@@ -902,7 +907,7 @@ enum VoiceFormatting {
         switch state {
         case .builtIn: nil
         case .installed(let n): size(n)
-        case .notInstalled(let n): "Download \u{2014} \(size(n))"
+        case .notInstalled(let n): "Download (\(size(n)))"
         case .downloading(let w, let t): "\(size(w)) of \(size(t))"
         }
     }
@@ -928,8 +933,8 @@ struct VoiceDetail: View {
                     if let note = Self.note(entry.key) { Text(note) }
                 }
                 Section {
-                    TextField("Text to speak", text: $text, axis: .vertical)
-                        .accessibilityLabel("Text to speak")
+                    TextField("Text", text: $text, axis: .vertical)
+                        .accessibilityLabel("Text")
                     VStack(alignment: .leading) {
                         Text("Rate: \(Int(rate))%")
                         Slider(value: $rate, in: 50...400, step: 10) { Text("Rate") }
@@ -954,16 +959,16 @@ struct VoiceDetail: View {
                         Text(player.stats).font(.footnote).monospacedDigit().foregroundStyle(.secondary)
                     }
                 } header: {
-                    Text("Try It")
+                    Text("Preview")
                 } footer: {
-                    Text("Speaks straight from the engine, so it works before the system has picked the voice up.")
+                    Text("Speaks directly through the engine, so the voice can be previewed before the system lists it.")
                 }
                 Section {
-                    Toggle("Use as a system voice", isOn: Binding(
+                    Toggle("System voice", isOn: Binding(
                         get: { !library.isHidden(item.id) },
                         set: { library.setHidden(item.id, !$0) }))
                 } footer: {
-                    Text("Off hides this voice from Settings, VoiceOver and Spoken Content. It stays downloaded.")
+                    Text("When off, this voice is hidden from Settings, VoiceOver and Spoken Content, but stays downloaded.")
                 }
                 Section {
                     OverridePicker("Pronunciation rules", general: library.settings.rules,
@@ -983,19 +988,19 @@ struct VoiceDetail: View {
                                        value: library.settings.pitchFallbackOverride[item.id]) { v in
                             library.updateSettings { $0.pitchFallbackOverride[item.id] = v }
                         }
-                        Text("Pitch changes speak with \(compact.name) (\(compact.kindName)).")
+                        Text("Pitch changes use \(compact.name) (\(compact.kindName)).")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                     if item.kind == .macinTalk {
-                        OverridePicker("Speech commands last one utterance", general: library.settings.resetCommands,
+                        OverridePicker("Reset embedded commands", general: library.settings.resetCommands,
                                        value: library.settings.resetCommandsOverride[item.id]) { v in
                             library.updateSettings { $0.resetCommandsOverride[item.id] = v }
                         }
                     }
                 } header: {
-                    Text("For This Voice")
+                    Text("Voice Settings")
                 } footer: {
-                    Text("\u{201c}Default\u{201d} follows the Settings tab.")
+                    Text("Default uses the setting in the Settings tab.")
                 }
                 if case .installed(let n) = library.state(item) {
                     let choices = library.deleteChoices(item)
@@ -1005,15 +1010,15 @@ struct VoiceDetail: View {
                         }
                     } footer: {
                         let mates = library.packageMates(item)
-                        Text("Frees \(VoiceFormatting.size(n)). You can download it again."
-                             + (choices.count > 1 ? " You can delete either version or both."
-                                : mates.isEmpty ? "" : " \(mates.joined(separator: ", ")) came in the same download and goes too."))
+                        Text("Frees \(VoiceFormatting.size(n)). The voice can be downloaded again."
+                             + (choices.count > 1 ? " Either version or both can be deleted."
+                                : mates.isEmpty ? "" : " \(mates.joined(separator: ", ")) came in the same download and is also deleted."))
                     }
                     .confirmationDialog("Delete \(item.name)?", isPresented: $confirmingRemoval, titleVisibility: .visible) {
                         ForEach(choices) { c in Button(c.label, role: .destructive) { c.run() } }
                         Button("Cancel", role: .cancel) {}
                     } message: {
-                        Text("Anything set to a deleted voice falls back to a system voice until you download it again.")
+                        Text("Anything set to use a deleted voice uses a system voice until the voice is downloaded again.")
                     }
                 }
                 if let error = library.error(item) {
@@ -1030,18 +1035,18 @@ struct VoiceDetail: View {
                 player.stats = ""
             }
         } else {
-            ContentUnavailableView("This voice isn\u{2019}t on this device", systemImage: "speaker.slash")
+            ContentUnavailableView("Voice Not Installed", systemImage: "speaker.slash")
         }
     }
 
     /// Voices whose quirks are original, kept as they shipped.
     static func note(_ key: String) -> String? {
-        let lion = "Lion\u{2019}s Australian dictionary is broken: it drops the vowel in words like car, park and hot, and leaves an American r on words like here and door. Lion spoke this way too, so it\u{2019}s kept."
+        let lion = "Lion\u{2019}s Australian dictionary has errors. It drops the vowel in words such as car, park and hot, and keeps an American r in words such as here and door. This is how Lion spoke, so the errors are kept."
         switch key {
         case "mac107/LeeCompact":
-            return lion + " Mountain Lion Lee has byte-for-byte identical recordings with a working dictionary."
+            return lion + " Mountain Lion Lee has identical recordings and a working dictionary."
         case "mac107/KarenCompact":
-            return lion + " iOS 5 Karen has byte-for-byte identical recordings with a working dictionary. Mountain Lion Karen is a newer recording, the same one as iOS 6."
+            return lion + " iOS 5 Karen has identical recordings and a working dictionary. Mountain Lion Karen uses a newer recording, the same as iOS 6."
         default:
             return nil
         }
@@ -1056,11 +1061,11 @@ struct SearchField: View {
     var body: some View {
         HStack {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
-            TextField("Search all voices", text: $text)
+            TextField("Search", text: $text)
                 .textFieldStyle(.plain)
                 .autocorrectionDisabled()
-                .accessibilityLabel("Search all voices")
-                .accessibilityHint("Finds voices by name, language, version or type, in every version of iOS and macOS")
+                .accessibilityLabel("Search")
+                .accessibilityHint("Finds voices by name, language, version or type in all versions of iOS and macOS.")
             if !text.isEmpty {
                 Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
                     .buttonStyle(.plain)
@@ -1100,22 +1105,22 @@ struct OverridePicker: View {
 /// progress as the value VoiceOver reads), failed (with Try Again), or
 /// nothing once they're here.
 struct PronunciationDownloadsView: View {
-    static let explanation = "Apple\u{2019}s later pronunciation dictionary and rules, added to the voice\u{2019}s own."
+    static let explanation = "Adds Apple\u{2019}s later pronunciation dictionary and rules to the voice\u{2019}s own."
     @Environment(VoiceLibrary.self) private var library
 
     var body: some View {
         let d = library.pronunciation
         if let p = d.progress {
             HStack {
-                ProgressView(value: p) { Text("Downloading the pronunciation rules") }
+                ProgressView(value: p) { Text("Downloading pronunciation rules") }
                     .accessibilityValue("\(VoiceFormatting.size(d.bytes.written)) of \(VoiceFormatting.size(d.bytes.total))")
                 Button("Stop") { d.cancel() }
             }
         } else if let e = d.error {
-            Text("The pronunciation rules couldn\u{2019}t be downloaded: \(e)").foregroundStyle(.secondary)
+            Text("Pronunciation rules could not be downloaded: \(e)").foregroundStyle(.secondary)
             Button("Try Again") { d.download() }
         } else if !d.installed {
-            Button("Download the Pronunciation Rules") { d.download() }
+            Button("Download Pronunciation Rules") { d.download() }
         }
     }
 }
@@ -1141,11 +1146,11 @@ struct SpeechSettingsView: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Apple\u{2019}s pronunciation rules", isOn: Binding(
+                Toggle("Pronunciation rules", isOn: Binding(
                     get: { library.settings.rules },
                     set: { v in library.updateSettings { $0.rules = v } }))
             } footer: {
-                Text("The text rules each voice\u{2019}s own iOS release or Mac OS X voice applied before speaking: \u{201c}iOS\u{201d} is spelled out, \u{201c}OS X\u{201d} is \u{201c}OS ten\u{201d}, St and Dr become Street and Drive, and so on. Each voice can override this on its own page.")
+                Text("Applies Apple\u{2019}s text rules from each voice\u{2019}s iOS or Mac OS X release before speaking. For example, \u{201c}iOS\u{201d} is spelled out, \u{201c}OS X\u{201d} is read as \u{201c}OS ten\u{201d}, and St and Dr are read as Street and Drive. Each voice can override this setting on its page.")
             }
             Section {
                 Toggle("Newer pronunciation rules", isOn: Binding(
@@ -1153,10 +1158,10 @@ struct SpeechSettingsView: View {
                     set: { v in library.updateSettings { $0.newerRules = v } }))
                 if library.settings.newerRulesWanted { PronunciationDownloadsView() }
             } footer: {
-                Text(PronunciationDownloadsView.explanation + " Off, each voice speaks as its own release did. Not for MacinTalk voices. Each voice can override this on its own page.")
+                Text(PronunciationDownloadsView.explanation + " When off, each voice speaks as its release did. Does not apply to MacinTalk voices. Each voice can override this setting on its page.")
             }
             Section {
-                Toggle("Community pronunciation dictionaries", isOn: Binding(
+                Toggle("Community dictionaries", isOn: Binding(
                     get: { library.settings.communityDictionaries },
                     set: { v in library.updateSettings { $0.communityDictionaries = v } }))
                 if library.settings.communityDictionaries {
@@ -1166,58 +1171,58 @@ struct SpeechSettingsView: View {
                     #endif
                 }
             } footer: {
-                Text("Pronunciation fixes written by Classic Voices users, for every voice of a language (github.com/nicopn/classicvoices-dicts). Turned on, Classic Voices fetches them and checks for new ones every few hours.")
+                Text("Pronunciation corrections written by Classic Voices users, applied to every voice of a language (github.com/nicopn/classicvoices-dicts). When on, Classic Voices downloads the dictionaries and checks for updates every few hours.")
             }
             Section {
                 Toggle("Compact voice for pitch changes", isOn: Binding(
                     get: { library.settings.pitchFallback },
                     set: { v in library.updateSettings { $0.pitchFallback = v } }))
             } footer: {
-                Text("Enhanced and premium voices can\u{2019}t change pitch. As VoiceOver did on iOS 5 and 6, anything spoken at a changed pitch (capital letters, the pitch rotor) uses the voice\u{2019}s compact version, which stays loaded. Voices without a compact version here are unaffected.")
+                Text("Enhanced and premium voices cannot change pitch. When on, speech at a changed pitch (such as capital letters or the pitch rotor) uses the voice\u{2019}s compact version, as VoiceOver did on iOS 5 and 6. The compact version stays loaded. Voices without an installed compact version are not affected.")
             }
             Section {
-                Toggle("Pauses keep their length at any rate", isOn: Binding(
+                Toggle("Fixed pause length", isOn: Binding(
                     get: { library.settings.steadyPauses },
                     set: { v in library.updateSettings { $0.steadyPauses = v } }))
             } footer: {
-                Text("The voices shorten a pause the faster they speak, so at high rates a pause VoiceOver or an app asks for almost disappears. With this on, it lasts as long at any rate. Not for MacinTalk voices.")
+                Text("Voices shorten pauses as the rate increases, so at high rates a pause requested by VoiceOver or an app is almost inaudible. When on, pauses keep the same length at every rate. Does not apply to MacinTalk voices.")
             }
             Section {
-                Toggle("Pauses when spelling", isOn: Binding(
+                Toggle("Spelling pauses", isOn: Binding(
                     get: { library.settings.spellingPauses },
                     set: { v in library.updateSettings { $0.spellingPauses = v } }))
             } footer: {
-                Text("The voices pause before, between and after spelled letters. Off, spelling is as quick as the rest of the speech. iOS 3 and 4 voices always pause. Not for MacinTalk voices.")
+                Text("Voices pause before, between and after spelled letters. When off, spelling is as fast as other speech. iOS 3 and 4 voices always pause. Does not apply to MacinTalk voices.")
             }
             Section {
-                Toggle("Don\u{2019}t say \u{201c}capital\u{201d} when spelling", isOn: Binding(
+                Toggle("Spell capitals as lowercase", isOn: Binding(
                     get: { library.settings.spellLowercase },
                     set: { v in library.updateSettings { $0.spellLowercase = v } }))
             } footer: {
-                Text("Capital letters are spelled like small ones, without \u{201c}capital\u{201d} before them. VoiceOver can still tell them apart its own way (a higher pitch, if that\u{2019}s set). Not for MacinTalk voices.")
+                Text("When on, capital letters are spelled like lowercase letters, without \u{201c}capital\u{201d} before them. VoiceOver can still indicate capitals in its own way, such as with a higher pitch. Does not apply to MacinTalk voices.")
             }
             Section {
-                Picker("Speaking rate", selection: Binding(
+                Picker("Rate scale", selection: Binding(
                     get: { library.settings.modernRate },
                     set: { v in library.updateSettings { $0.modernRate = v } })) {
-                    Text("Same as today\u{2019}s Alex").tag(true)
+                    Text("Modern").tag(true)
                     Text("Classic").tag(false)
                 }
             } header: {
                 Text("MacinTalk")
             } footer: {
-                Text("Same as today\u{2019}s Alex: each speech rate setting speaks at the words per minute the current Alex uses for it, from about 70 to about 1000. Classic: a percent of each voice\u{2019}s own rate, from half to four times (Alex: 88 to 700 words per minute), as Classic Voices did before.")
+                Text("Modern: each speech rate setting uses the words per minute that the current Alex voice uses for it, from about 70 to about 1000. Classic: a percentage of each voice\u{2019}s own rate, from half to four times (88 to 700 words per minute for Alex), as in earlier versions of Classic Voices.")
             }
             Section {
-                Toggle("Speech commands last one utterance", isOn: Binding(
+                Toggle("Reset embedded commands", isOn: Binding(
                     get: { library.settings.resetCommands },
                     set: { v in library.updateSettings { $0.resetCommands = v } }))
             } footer: {
-                Text("Embedded commands such as [[inpt PHON]], [[rate 300]] or [[char LTRL]] change a MacinTalk voice until something changes them back, so a command VoiceOver reads out once could leave the voice in that mode. With this on, each utterance starts from the voice\u{2019}s normal settings. Turn it off to keep a command in effect across utterances. Values past what the engine takes (rate above 32767, pbas above 127, pmod above 200, volm above 2) are set to the highest it takes.")
+                Text("Embedded commands such as [[inpt PHON]], [[rate 300]] or [[char LTRL]] change a MacinTalk voice until another command changes them back, so a command that VoiceOver reads once can leave the voice in that mode. When on, each utterance starts with the voice\u{2019}s normal settings. When off, a command stays in effect across utterances. Values above the engine\u{2019}s maximum (rate above 32767, pbas above 127, pmod above 200, volm above 2) are set to the maximum.")
             }
             #if CV_PUBLIC
             Section {
-                Toggle("Update automatically", isOn: $updateAutomatically)
+                Toggle("Automatic updates", isOn: $updateAutomatically)
                 Toggle("Development builds", isOn: Binding(
                     get: { UpdateCheck.devChannel },
                     set: { v in
@@ -1228,15 +1233,15 @@ struct SpeechSettingsView: View {
             } header: {
                 Text("Updates")
             } footer: {
-                Text("A new version of Classic Voices is downloaded and checked in the background, and installed when you quit Classic Voices (or straight away with Restart Now). Off, Classic Voices asks first. Your voices stay either way. Development builds: instead of each release, follow the development branch and update to every change (checked every hour): newer, but less tested.")
+                Text("Automatic updates: new versions of Classic Voices are downloaded and verified in the background, and installed when you quit Classic Voices or choose Restart Now. When off, Classic Voices asks before updating. Installed voices are kept in both cases. Development builds: updates to every change on the development branch instead of each release, checked every hour. Development builds are newer but less tested.")
             }
             #endif
             Section {
-                Toggle("24-hour times in Leopard voices", isOn: Binding(
+                Toggle("24-hour time in Leopard voices", isOn: Binding(
                     get: { library.settings.twentyFourHour },
                     set: { v in library.updateSettings { $0.twentyFourHour = v } }))
             } footer: {
-                Text("Leopard reads a time such as 13:45 as \u{201c}one forty-five PM\u{201d}. With this on, its voices read 24-hour times the way Tiger, Snow Leopard and Lion do: \u{201c}thirteen forty-five\u{201d}, \u{201c}eighteen oh five\u{201d}.")
+                Text("Leopard reads a time such as 13:45 as \u{201c}one forty-five PM\u{201d}. When on, Leopard voices read 24-hour times as Tiger, Snow Leopard and Lion do, for example \u{201c}thirteen forty-five\u{201d} and \u{201c}eighteen oh five\u{201d}.")
             }
         }
         .formStyle(.grouped)
@@ -1251,7 +1256,7 @@ struct FetchDictionariesButton: View {
     @State private var shown: (String, String)?
 
     var body: some View {
-        Button(busy ? "Downloading the Latest Community Dictionaries…" : "Download the Latest Community Dictionaries") {
+        Button(busy ? "Downloading Community Dictionaries…" : "Download Community Dictionaries") {
             busy = true
             Task {
                 let r = await CommunityDictionary.fetchAllWithChanges(force: true, notify: false)

@@ -125,7 +125,7 @@ final class MacUpdater {
                     self?.status = nil
                     self?.fraction = nil
                     self?.error = error.localizedDescription
-                    AccessibilityNotification.Announcement("The update didn\u{2019}t install: \(error.localizedDescription)").post()
+                    AccessibilityNotification.Announcement("Update failed: \(error.localizedDescription)").post()
                 }
             }
         }
@@ -165,13 +165,13 @@ final class MacUpdater {
             try? out.close()
             throw error
         }
-        if a.size > 0, got != a.size { throw UpdateError("The download was cut short.") }
-        if let sha = a.sha256, hash.hex != sha { throw UpdateError("The download doesn\u{2019}t match what GitHub published.") }
+        if a.size > 0, got != a.size { throw UpdateError("The download is incomplete.") }
+        if let sha = a.sha256, hash.hex != sha { throw UpdateError("The download does not match the version published on GitHub.") }
         let unpacked = dir.appendingPathComponent("new")
         try run("/usr/bin/ditto", ["-x", "-k", zip.path, unpacked.path])
         try? fm.removeItem(at: zip)
         guard let name = try fm.contentsOfDirectory(atPath: unpacked.path).first(where: { $0.hasSuffix(".app") }) else {
-            throw UpdateError("The download has no app in it.")
+            throw UpdateError("The download contains no app.")
         }
         let app = unpacked.appendingPathComponent(name)
         try verify(app)
@@ -193,7 +193,7 @@ final class MacUpdater {
         }
         let flags = SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSCheckNestedCode | kSecCSStrictValidate)
         guard SecStaticCodeCheckValidity(code, flags, req) == errSecSuccess else {
-            throw UpdateError("The new version isn\u{2019}t signed by Classic Voices\u{2019} developer, so it wasn\u{2019}t installed.")
+            throw UpdateError("The new version is not signed by the Classic Voices developer and was not installed.")
         }
     }
 
@@ -244,8 +244,8 @@ struct MacUpdateSection: View {
 
     var body: some View {
         if let ready = updater.ready, !updater.running, updater.error == nil {
-            PageSection("Update ready") {
-                Text("Classic Voices \(ready.version) has been downloaded. It\u{2019}s installed when you quit Classic Voices. Your voices stay.")
+            PageSection("Update Ready") {
+                Text("Classic Voices \(ready.version) has been downloaded and will be installed when you quit Classic Voices. Installed voices are kept.")
                 Button("Restart Now") { updater.installReady() }
                 Button("What\u{2019}s New") { openURL(UpdateCheck.page) }
             }
@@ -262,7 +262,7 @@ struct MacUpdateSection: View {
                 }
                 if let error = updater.error {
                     Text(error).foregroundStyle(.red)
-                    Button("Open the Release Page") { openURL(UpdateCheck.page) }
+                    Button("Open Release Page") { openURL(UpdateCheck.page) }
                 }
             }
         }

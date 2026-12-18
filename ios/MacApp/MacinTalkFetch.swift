@@ -68,7 +68,7 @@ enum MacinTalkFetch {
     /// extracted/<gen>/ — without Alex (the app downloads him separately).
     /// Blocks; progress(message or nil, fraction 0...1 or nil).
     static func fetch(_ gen: String, into root: URL, progress: @escaping (String?, Double?) -> Void) throws {
-        guard let r = releases.first(where: { $0.gen == gen }) else { throw FetchError("There\u{2019}s no MacinTalk release called \(gen).") }
+        guard let r = releases.first(where: { $0.gen == gen }) else { throw FetchError("No MacinTalk release named \(gen).") }
         let fm = FileManager.default
         try fm.createDirectory(at: root, withIntermediateDirectories: true)
         let part = root.appendingPathComponent(gen + ".part", isDirectory: true)
@@ -162,7 +162,7 @@ enum MacinTalkFetch {
     }
 
     private static func missing(_ r: Release, _ what: String) -> FetchError {
-        FetchError("\(what.prefix(1).uppercased() + what.dropFirst()) isn\u{2019}t on \(r.name)\u{2019}s disc on \(r.server) any more.")
+        FetchError("\(what.prefix(1).uppercased() + what.dropFirst()) is no longer on the \(r.name) disc on \(r.server).")
     }
 
     /// No names Windows-style tools or the layout can't hold, nothing outside.
@@ -194,7 +194,7 @@ enum MacinTalkFetch {
         var at: UInt64 = 0
         while at < f.fork.size {
             let d = try vol.read(f.fork, at: at, count: Int(min(f.fork.size - at, 8 << 20)))
-            guard !d.isEmpty else { throw FetchError("\(f.path) is cut short on the disc.") }
+            guard !d.isEmpty else { throw FetchError("\(f.path) is incomplete on the disc.") }
             try out.write(contentsOf: d)
             at += UInt64(d.count)
         }
@@ -234,7 +234,7 @@ enum MacinTalkFetch {
             } else if magic == Data("BZh".utf8) {
                 try InstallerPackage.Bunzip2.stream(from: r, count: length, into: cpio.feed)
             } else {
-                throw FetchError("\((name as NSString).lastPathComponent) is packed in a way Classic Voices can\u{2019}t read.")
+                throw FetchError("\((name as NSString).lastPathComponent) uses a format that Classic Voices cannot read.")
             }
         } catch is Cpio.Stop {}
         try cpio.finish()
@@ -252,7 +252,7 @@ enum MacinTalkFetch {
                 if sig == Data("H+".utf8) || sig == Data("HX".utf8) { return try HFSVolume(disk, at: base) }
             }
         }
-        throw FetchError("\(r.name)\u{2019}s disc on \(r.server) has no Mac volume on it.")
+        throw FetchError("The \(r.name) disc on \(r.server) has no Mac volume.")
     }
 
     // MARK: - Tiger: an installed disk in a .tar.bz2 on archive.org
@@ -272,7 +272,7 @@ enum MacinTalkFetch {
             return s.write
         }
         try bunzip(remote, into: tar.feed) { meter.set(0.97 * Double($0) / Double(remote.size)) }
-        guard let image, tar.finished else { throw FetchError("\(tigerMember) isn\u{2019}t whole in \(r.url).") }
+        guard let image, tar.finished else { throw FetchError("\(tigerMember) is incomplete in \(r.url).") }
         try image.finish()
         remote.close()
         meter.say("Copying \(r.name)\u{2019}s MacinTalk")
@@ -462,7 +462,7 @@ enum MacinTalkFetch {
         let have = try digest(dir)
         let bad = Set(want.keys).union(have.keys).filter { want[$0] != have[$0] }.sorted()
         guard bad.isEmpty else {
-            throw FetchError("\(bad.count) of \(r.name)\u{2019}s MacinTalk files aren\u{2019}t the ones Classic Voices was made for "
+            throw FetchError("\(bad.count) of the \(r.name) MacinTalk files do not match the files Classic Voices expects "
                 + "(\(bad.prefix(3).joined(separator: ", "))). The disc on \(r.server) may have changed.")
         }
     }
@@ -530,7 +530,7 @@ final class RemoteFile: RandomAccess, @unchecked Sendable {
 
     /// archive.org redirects to the server holding the item; ask that one from then on.
     private static func resolve(_ url: URL) throws -> (URL, UInt64) {
-        var last: Error = MacinTalkFetch.FetchError("\(url.host ?? "The server") didn\u{2019}t answer.")
+        var last: Error = MacinTalkFetch.FetchError("\(url.host ?? "The server") did not respond.")
         for attempt in 0..<6 {
             let r = RangeFetcher.shared.get(url, 0 ..< 1) { _ in }
             if let response = r.response, let total = response.value(forHTTPHeaderField: "Content-Range")?.split(separator: "/").last.flatMap({ UInt64($0) }),
@@ -560,7 +560,7 @@ final class RemoteFile: RandomAccess, @unchecked Sendable {
             failures = r.data.isEmpty ? failures + 1 : 1   // went on a while: keep trying
             if cond.withLock({ closed }) { throw CancellationError() }
             guard failures <= 8 else {
-                throw r.error ?? MacinTalkFetch.FetchError("\(url.host ?? "The server") stopped answering.")
+                throw r.error ?? MacinTalkFetch.FetchError("\(url.host ?? "The server") stopped responding.")
             }
             if failures == 3 || failures == 6, let (u, s) = try? Self.resolve(original), s == size { cond.withLock { url = u } }
             Thread.sleep(forTimeInterval: Double(min(2 * failures, 20)))
@@ -703,7 +703,7 @@ final class RangeFetcher: NSObject, URLSessionDataDelegate, @unchecked Sendable 
         // Anything but the bytes asked for (a whole 8 GB disc, say) is refused.
         if http?.statusCode != 206 || http?.value(forHTTPHeaderField: "Content-Range")?.hasPrefix("bytes \(j.start)-") != true {
             let host = dataTask.originalRequest?.url?.host ?? "The server"
-            j.result.error = MacinTalkFetch.FetchError("\(host) answered HTTP \(http?.statusCode ?? 0) instead of the part asked for.")
+            j.result.error = MacinTalkFetch.FetchError("\(host) returned HTTP \(http?.statusCode ?? 0) instead of the requested range.")
             completionHandler(.cancel)
         } else {
             completionHandler(.allow)

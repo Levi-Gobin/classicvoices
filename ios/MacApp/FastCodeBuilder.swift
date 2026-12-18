@@ -100,7 +100,7 @@ enum FastCodeBuilder {
               let version = index.keys.filter({ $0 != "master" }).max(by: { UpdateCheck.isNewer($1, than: $0) }),
               let entry = (index[version] as? [String: Any])?[arch + "-macos"] as? [String: Any],
               let tarball = (entry["tarball"] as? String).flatMap(URL.init(string:)), let sha = entry["shasum"] as? String
-        else { throw BuildError("ziglang.org didn't list a compiler for this Mac.") }
+        else { throw BuildError("ziglang.org does not list a compiler for this Mac.") }
         try fm.createDirectory(at: root, withIntermediateDirectories: true)
         let archive = root.appendingPathComponent(tarball.lastPathComponent)
         fm.createFile(atPath: archive.path, contents: nil)
@@ -122,7 +122,7 @@ enum FastCodeBuilder {
         }
         guard hash.hex == sha.lowercased() else {
             try? fm.removeItem(at: archive)
-            throw BuildError("The Zig download doesn't match its checksum.")
+            throw BuildError("The Zig download does not match its checksum.")
         }
         progress("Unpacking the Zig compiler", nil)
         let tmp = root.appendingPathComponent(".unpack")
@@ -150,7 +150,7 @@ enum FastCodeBuilder {
 
     /// Translates and compiles one engine's fast code into `native`.
     static func build(_ build: String, root: URL, native: URL, zig: URL, progress: Progress) throws {
-        guard let src = sources, let engine = engine(build, root: root) else { throw BuildError("Nothing to build \(build) from.") }
+        guard let src = sources, let engine = engine(build, root: root) else { throw BuildError("No source files to build \(build).") }
         let fm = FileManager.default
         try fm.createDirectory(at: native, withIntermediateDirectories: true)
         let work = cache.appendingPathComponent("fast-\(build)")
@@ -250,7 +250,7 @@ enum FastCodeBuilder {
         var err = [CChar](repeating: 0, count: 512)
         if let e = mte_open(engineRoot.path, &err, err.count) { mte_close(e) }
         guard FileManager.default.fileExists(atPath: dir.appendingPathComponent("images.txt").path) else {
-            throw BuildError("MacinTalk couldn't be read for its fast code: \(String(cString: err))")
+            throw BuildError("MacinTalk could not be read to build fast code: \(String(cString: err))")
         }
     }
 

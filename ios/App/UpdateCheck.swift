@@ -183,13 +183,13 @@ final class UpdateCheck {
     var message: String {
         #if CV_PUBLIC
         if available.map(MacUpdater.canInstall) == true {
-            return "You have \(Self.current). Update Now downloads it, checks it and opens the new version. Your voices stay."
+            return "Installed version: \(Self.current). Update Now downloads and verifies the new version, then opens it. Installed voices are kept."
         }
-        return "You have \(Self.current). Download the new version from its release page and drag it into Applications. Your voices stay."
+        return "Installed version: \(Self.current). Download the new version from the release page and drag the app into Applications. Installed voices are kept."
         #elseif os(macOS)
-        "You have \(Self.current). The Mac app is built in your GitHub account, so to update it, run the build command in Terminal again and choose the Mac app. Copy Command puts it on the clipboard. Your voices stay."
+        "Installed version: \(Self.current). The Mac app is built in your GitHub account. To update, run the build command in Terminal again and choose the Mac app. Copy Command copies the build command to the clipboard. Installed voices are kept."
         #else
-        "You have \(Self.current). To update, build it again the way you first did and install the new app over this one. Your voices stay."
+        "Installed version: \(Self.current). To update, build the app again the same way and install the new app over this one. Installed voices are kept."
         #endif
     }
 

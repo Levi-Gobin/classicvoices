@@ -16,7 +16,7 @@ struct AddFilesView: View {
     var body: some View {
         Page {
             PageSection(nil) {
-                Text("MacinTalk voices (Fred, Victoria, Alex and the rest) run on Apple\u{2019}s own MacinTalk engine from Mac OS X, which Classic Voices can\u{2019}t download for you. Add it from a Mac OS X 10.4 to 10.6 install disc you have: choose its disk image (.dmg or .iso) or the disc itself, a speech data folder, a copy of a Mac\u{2019}s System/Library/Speech folder with the files listed below, or single .SpeechVoice voices such as Alex.")
+                Text("MacinTalk voices, such as Fred, Victoria and Alex, need Apple\u{2019}s MacinTalk engine from Mac OS X, which Classic Voices cannot download. To add the engine, choose a Mac OS X 10.4 to 10.6 install disc or its disk image (.dmg or .iso), a speech data folder, a copy of a Mac\u{2019}s System/Library/Speech folder with the files listed below, or individual .SpeechVoice voices such as Alex.")
                     .font(.callout)
                 OpenButton(title: working ? "Adding\u{2026}" : "Choose Files or Folders\u{2026}", opens: false) { picking = true }
                     .disabled(working)
@@ -39,7 +39,7 @@ struct AddFilesView: View {
             guard case .success(let urls) = r, !urls.isEmpty else { return }
             start(urls)
         }
-        .confirmationDialog("Which Mac OS X are these voices from?", isPresented: $askRelease, titleVisibility: .visible) {
+        .confirmationDialog("Which Mac OS X release are these voices from?", isPresented: $askRelease, titleVisibility: .visible) {
             ForEach(SpeechDataImport.installedReleases(), id: \.self) { gen in
                 Button(SpeechDataImport.releaseName(gen)) { if let p = pending { finish(p.0, p.1, gen: gen) } }
             }
@@ -48,12 +48,12 @@ struct AddFilesView: View {
     }
 
     private func state(_ gen: String) -> String {
-        if VoiceCatalog.hasBundledMacinTalk(gen) { return "Comes with this copy of the app." }
+        if VoiceCatalog.hasBundledMacinTalk(gen) { return "Included with this app." }
         let missing = SpeechDataImport.missing(gen)
         if missing.isEmpty { return "Added." }
         let none = !VoiceCatalog.hasMacinTalkEngine(gen) && missing.count >= 3
-        return (none ? "Not added. Needs " : "Still needs ") + missing.joined(separator: "; ") + "."
-            + (gen == "mt104" ? " Use an Intel copy of Tiger; the PowerPC discs\u{2019} engine can\u{2019}t run here." : "")
+        return (none ? "Not added. Missing: " : "Missing: ") + missing.joined(separator: "; ") + "."
+            + (gen == "mt104" ? " Use an Intel version of Tiger. The engine on PowerPC discs cannot run on this device." : "")
     }
 
     private func start(_ urls: [URL]) {
@@ -79,14 +79,14 @@ struct AddFilesView: View {
                     ask = true
                     text = ""
                 } else {
-                    var lines = ["Added " + (o.added.isEmpty ? "nothing new" : o.added.joined(separator: ", ")) + " for \(SpeechDataImport.releaseName(o.gen ?? ""))."]
+                    var lines = [(o.added.isEmpty ? "No new files added" : "Added " + o.added.joined(separator: ", ")) + " for \(SpeechDataImport.releaseName(o.gen ?? ""))."]
                     if !o.missing.isEmpty {
-                        lines.append("It can\u{2019}t speak yet. Still needed, from the same Mac OS X disk:")
+                        lines.append("The voices cannot speak yet. Missing files from the same Mac OS X disc:")
                         lines += o.missing.map { "\u{2022} \($0)" }
                     }
                     if let t = o.test, !t.isEmpty { lines.append(t) }
                     if !found.otherVoices.isEmpty {
-                        lines.append("Skipped \(found.otherVoices.joined(separator: ", ")): Classic Voices downloads those from Apple in the macOS tab.")
+                        lines.append("Skipped \(found.otherVoices.joined(separator: ", ")). Download these voices from the macOS tab.")
                     }
                     text = lines.joined(separator: "\n")
                 }

@@ -92,7 +92,7 @@ final class VoiceStore: @unchecked Sendable {
             }
         }
         mode = "unavailable (\(failure ?? "?"))"
-        throw StoreError("Classic Voices can\u{2019}t reach its speech extension to store voices: \(failure ?? "unknown error"). Try opening the app again.")
+        throw StoreError("Classic Voices cannot connect to its speech extension to store voices (\(failure ?? "unknown error")). Open the app again.")
     }
 
     /// The speech extension's file channel, or why there's none.
@@ -131,7 +131,7 @@ final class VoiceStore: @unchecked Sendable {
         case .channel(_, let ch): reply = ch.callAudioUnit?(message)
         case .group(let ops): reply = ops.perform(message)
         }
-        guard let reply else { disconnect(); throw StoreError("The speech extension stopped answering.") }
+        guard let reply else { disconnect(); throw StoreError("The speech extension stopped responding.") }
         if let e = reply["error"] as? String, !e.isEmpty { throw StoreError(e) }
         return reply
     }

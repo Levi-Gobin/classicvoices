@@ -89,11 +89,11 @@ enum EngineImport {
     /// central directory read with range requests.
     private static func rootFSMember(_ url: URL) throws -> Member {
         let (_, total) = try HTTP.range(url, 0, 0)
-        guard total > 0 else { throw ImportError("Apple's server didn't say how big the firmware is.") }
+        guard total > 0 else { throw ImportError("Apple's server did not report the firmware size.") }
         let tailAt = total > 65536 ? total - 65536 : 0
         let (tail, _) = try HTTP.range(url, tailAt, total - 1)
         guard let i = tail.lastRange(of: Data([0x50, 0x4B, 0x05, 0x06])).map({ $0.lowerBound - tail.startIndex }) else {
-            throw ImportError("The firmware on Apple's server isn't a zip.")
+            throw ImportError("The firmware on Apple's server is not a zip file.")
         }
         var cdSize = UInt64(tail.le32(i + 12)), cdOffset = UInt64(tail.le32(i + 16))
         if cdOffset == 0xFFFF_FFFF, let j = tail.lastRange(of: Data([0x50, 0x4B, 0x06, 0x07])).map({ $0.lowerBound - tail.startIndex }) {
@@ -185,7 +185,7 @@ enum EngineImport {
             let res = "System/Library/PrivateFrameworks/VoiceServices.framework/TTSResources/"
             let files = try vol.files { $0.hasPrefix(bundle) || $0.hasPrefix(res) }
             guard let engine = files.first(where: { $0.path == bundle + "TTSSpeechBundle" }) else {
-                throw ImportError("The iOS 10 speech engine isn't in the firmware.")
+                throw ImportError("The firmware does not contain the iOS 10 speech engine.")
             }
             try copy(vol, engine, to: part.appendingPathComponent("voiced"))
             // Apple's IPA -> L&H+ maps, for phonemes (core/vxphonemes.c)
@@ -208,7 +208,7 @@ enum EngineImport {
             let res = fwDir + "TTSResources/"
             let files = try vol.files { $0 == fwDir + "Support/voiced" || $0.hasPrefix(res) }
             guard let voiced = files.first(where: { $0.path == fwDir + "Support/voiced" }) else {
-                throw ImportError("\(fw.name)'s speech engine isn't in the firmware.")
+                throw ImportError("The firmware does not contain the \(fw.name) speech engine.")
             }
             try copy(vol, voiced, to: part.appendingPathComponent("voiced"))
             let voices = files.filter { $0.path.hasPrefix(res) }
@@ -236,7 +236,7 @@ enum EngineImport {
         var at: UInt64 = 0
         while at < f.fork.size {
             let d = try vol.read(f.fork, at: at, count: Int(min(f.fork.size - at, 8 << 20)))
-            guard !d.isEmpty else { throw ImportError("\(f.path) is cut short in the firmware.") }
+            guard !d.isEmpty else { throw ImportError("\(f.path) is incomplete in the firmware.") }
             try out.write(contentsOf: d)
             at += UInt64(d.count)
         }
@@ -284,7 +284,7 @@ final class EncrcdsaSource: RandomAccess {
         var key = Data()
         var it = hex.makeIterator()
         while let a = it.next(), let b = it.next(), let v = UInt8(String([a, b]), radix: 16) { key.append(v) }
-        guard key.count >= 36, blockSize > 0 else { throw EngineImport.ImportError("The Apple Wiki's key doesn't fit this firmware.") }
+        guard key.count >= 36, blockSize > 0 else { throw EngineImport.ImportError("The key from The Apple Wiki does not match this firmware.") }
         aesKey = key.prefix(16)
         hmacKey = key.subdata(in: 16 ..< 36)
     }
@@ -344,7 +344,7 @@ enum AppleWiki {
                 if let j = try JSONSerialization.jsonObject(with: data) as? [String: Any] { return j }
             } catch { last = error }
         }
-        throw EngineImport.ImportError("The Apple Wiki can't be reached\(last.map { ": \($0.localizedDescription)" } ?? "").")
+        throw EngineImport.ImportError("The Apple Wiki cannot be reached\(last.map { ": \($0.localizedDescription)" } ?? "").")
     }
 
     static func rootFSKey(build: String, device: String, rootFS: String) throws -> String {
@@ -358,7 +358,7 @@ enum AppleWiki {
         else { throw EngineImport.ImportError("The Apple Wiki has no key page for \(build).") }
         let parsed = try api(["action": "parse", "page": title, "prop": "text"])
         guard let html = ((parsed["parse"] as? [String: Any])?["text"] as? [String: Any])?["*"] as? String else {
-            throw EngineImport.ImportError("The Apple Wiki's key page for \(build) can't be read.")
+            throw EngineImport.ImportError("The Apple Wiki key page for \(build) cannot be read.")
         }
         var text = html.replacingOccurrences(of: "<[^>]+>", with: " ", options: .regularExpression)
         text = text.replacingOccurrences(of: "&[a-zA-Z#0-9]+;", with: " ", options: .regularExpression)
@@ -449,7 +449,7 @@ enum ParallelFetch {
                     for attempt in 0..<8 where data == nil {
                         do {
                             let (d, _) = try HTTP.range(url, a, b)
-                            if UInt64(d.count) == b - a + 1 { data = d } else { lastError = EngineImport.ImportError("A part of the download was cut short.") }
+                            if UInt64(d.count) == b - a + 1 { data = d } else { lastError = EngineImport.ImportError("Part of the download is incomplete.") }
                         } catch { lastError = error }
                         if data == nil { Thread.sleep(forTimeInterval: Double(attempt + 1) * 2) }
                         lock.lock(); let stop = cancelled; lock.unlock()
@@ -497,11 +497,11 @@ enum HTTP {
         req.setValue("ClassicVoices/\(UpdateCheck.current)", forHTTPHeaderField: "User-Agent")
         for (k, v) in headers { req.setValue(v, forHTTPHeaderField: k) }
         let done = DispatchSemaphore(value: 0)
-        var result: Result<(Data, HTTPURLResponse), Error> = .failure(EngineImport.ImportError("No answer."))
+        var result: Result<(Data, HTTPURLResponse), Error> = .failure(EngineImport.ImportError("No response."))
         session.dataTask(with: req) { data, response, error in
             if let error { result = .failure(error) }
             else if let data, let r = response as? HTTPURLResponse, (200..<300).contains(r.statusCode) { result = .success((data, r)) }
-            else { result = .failure(EngineImport.ImportError("The server answered \((response as? HTTPURLResponse)?.statusCode ?? 0) for \(url.lastPathComponent).")) }
+            else { result = .failure(EngineImport.ImportError("The server returned HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0) for \(url.lastPathComponent).")) }
             done.signal()
         }.resume()
         done.wait()
@@ -538,7 +538,7 @@ enum HTTP {
                         completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
             let code = (response as? HTTPURLResponse)?.statusCode ?? 0
             if code != 206 && code != 200 {
-                error = EngineImport.ImportError("Apple's server answered \(code).")
+                error = EngineImport.ImportError("Apple's server returned HTTP \(code).")
                 completionHandler(.cancel)
             } else {
                 completionHandler(.allow)

@@ -197,18 +197,18 @@ enum SpeechDataImport {
 
         let engineGen = found.engine.flatMap(era(ofEngine:))
         if found.engine != nil && engineGen == nil {
-            throw ImportError("That MacinTalk is for PowerPC Macs only. Use the files from an Intel Mac\u{2019}s install instead.")
+            throw ImportError("This MacinTalk is for PowerPC Macs only. Use the files from an Intel Mac installation instead.")
         }
         if engineGen == "mt104", [found.engine, found.dictionary?.appendingPathComponent("SpeechDictionary")]
             .contains(where: { $0.map(callsDSMOS) ?? false }) {
-            throw ImportError("This is MacinTalk 3.4, from Tiger 10.4.5 or later. It checks for genuine Apple hardware, so it can\u{2019}t run here. Use the first Intel Tiger disc (10.4.4, MacinTalk 3.3), or Leopard\u{2019}s files, which have Fred and the same voices.")
+            throw ImportError("This is MacinTalk 3.4, from Tiger 10.4.5 or later. It requires genuine Apple hardware and cannot run on this device. Use the first Intel Tiger disc (10.4.4, MacinTalk 3.3), or the Leopard files, which include Fred and the same voices.")
         }
         if found.engine == nil && found.voices.isEmpty { throw nothingFound(found) }
         let installed = installedReleases()
         guard let gen = engineGen ?? chosen ?? (installed.count == 1 ? installed[0] : nil) else {
             if found.voices.isEmpty { throw nothingFound(found) }
             if installed.isEmpty {
-                throw ImportError("Voices alone can\u{2019}t speak: they need the MacinTalk engine from the same Mac OS X. Choose the folder that also holds Speech/Synthesizers, or add the engine first.")
+                throw ImportError("Voices cannot speak without the MacinTalk engine from the same Mac OS X release. Choose the folder that also contains Speech/Synthesizers, or add the engine first.")
             }
             out.needsRelease = true
             return out
@@ -280,11 +280,11 @@ enum SpeechDataImport {
                 any = true
             }
             if !any, try !volume.files(where: { $0.hasSuffix("InstallESD.dmg") || $0.hasSuffix("InstallMacOSX.pkg") }).isEmpty {
-                throw ImportError("This is an installer for OS X 10.7 or later. Its MacinTalk voices are Lion\u{2019}s, which already come with Classic Voices when it\u{2019}s built on GitHub.")
+                throw ImportError("This is an installer for OS X 10.7 or later. Its MacinTalk voices are the Lion voices, which are included in Classic Voices builds from GitHub.")
             }
         }
         if !any {
-            throw ImportError("\(image.lastPathComponent) isn\u{2019}t a Mac OS X 10.4 to 10.6 install disc Classic Voices can read: no installer packages were found on it.")
+            throw ImportError("\(image.lastPathComponent) is not a Mac OS X 10.4 to 10.6 install disc that Classic Voices can read. No installer packages were found.")
         }
     }
 
@@ -318,14 +318,14 @@ enum SpeechDataImport {
         guard let first = names.first(where: { $0 != "Alex.SpeechVoice" }) ?? names.first else { return "" }
         let voice = String(first.dropLast(".SpeechVoice".count))
         guard let problem = VoiceStore.shared.test("\(gen)/\(voice)") else { return "\(voice) speaks." }
-        return "\(voice) didn\u{2019}t speak (\(problem)). Make sure every file came from the same Mac OS X release."
+        return "\(voice) did not speak (\(problem)). Make sure all files are from the same Mac OS X release."
     }
 
     private static func nothingFound(_ found: Found) -> ImportError {
         if !found.otherVoices.isEmpty {
-            return ImportError("\(found.otherVoices.joined(separator: ", ")) \(found.otherVoices.count == 1 ? "is a voice" : "are voices") Classic Voices downloads from Apple itself: find \(found.otherVoices.count == 1 ? "it" : "them") in the macOS tab.")
+            return ImportError("\(found.otherVoices.joined(separator: ", ")) \(found.otherVoices.count == 1 ? "is a voice" : "are voices") that Classic Voices downloads from Apple. Download \(found.otherVoices.count == 1 ? "this voice" : "these voices") from the macOS tab.")
         }
-        return ImportError("No Mac OS X speech files there. Choose a folder that holds System/Library/Speech, a speech data folder, or .SpeechVoice voices from Mac OS X 10.4 to 10.7.")
+        return ImportError("No Mac OS X speech files found. Choose a folder that contains System/Library/Speech, a speech data folder, or .SpeechVoice voices from Mac OS X 10.4 to 10.7.")
     }
 
     struct ImportError: LocalizedError {

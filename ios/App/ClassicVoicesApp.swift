@@ -597,7 +597,7 @@ final class DirectPlayer: ObservableObject {
             u.rate = min(AVSpeechUtteranceMaximumSpeechRate, AVSpeechUtteranceDefaultSpeechRate * Float(rate) / 100)
             systemSynth.stopSpeaking(at: .immediate)
             systemSynth.speak(u)
-            stats = "Spoken through the system: this voice is kept by the speech extension."
+            stats = "Spoken through the system. This voice is stored by the speech extension."
             return
         }
         if !engine.isRunning { try? engine.start() }
@@ -697,7 +697,7 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
               !DictionaryChanges.pending().isEmpty else { return .terminateNow }
         let a = NSAlert()
         a.messageText = "Sign in to GitHub to publish your changes?"
-        a.informativeText = "Your dictionary changes are only on this Mac until they’re published."
+        a.informativeText = "Your dictionary changes are stored only on this Mac until they are published."
         a.addButton(withTitle: "Yes")
         a.addButton(withTitle: "No")
         a.addButton(withTitle: "Don’t Show Again")

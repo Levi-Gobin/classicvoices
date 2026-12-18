@@ -17,7 +17,7 @@ enum MacVoicePackage {
             switch self {
             case .notXar: return "Not an installer package"
             case .noPayload: return "Package has no payload"
-            case .corrupt(let what): return "Package problem: \(what)"
+            case .corrupt(let what): return "Damaged package: \(what)"
             }
         }
     }
