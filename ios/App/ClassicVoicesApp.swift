@@ -607,7 +607,9 @@ final class DirectPlayer: ObservableObject {
         VoiceEngine.shared.speak(job, voiceKey: voiceKey, rulesPack: rulesPack, resetCommands: settings.resetCommands,
                                  twentyFourHour: settings.twentyFourHour, modernRate: settings.modernRate,
                                  steadyPauses: settings.steadyPauses, spellingPauses: settings.spellingPauses,
-                                 spellLowercase: settings.spellLowercase)
+                                 spellLowercase: settings.spellLowercase, parenPauses: settings.parenPauses,
+                                 sentencePause: settings.sentencePause,
+                                 periodEndsSentence: settings.periodEndsSentence)
         stats = "Speaking…"
         DispatchQueue.global().async { [weak self] in
             guard let stream = VoiceEngine.shared.stream else { return }
@@ -652,7 +654,9 @@ final class DirectPlayer: ObservableObject {
         VoiceEngine.shared.speak(job, voiceKey: voiceKey, rulesPack: rulesPack, resetCommands: settings.resetCommands,
                                  twentyFourHour: settings.twentyFourHour, modernRate: settings.modernRate,
                                  steadyPauses: settings.steadyPauses, spellingPauses: settings.spellingPauses,
-                                 spellLowercase: settings.spellLowercase)
+                                 spellLowercase: settings.spellLowercase, parenPauses: settings.parenPauses,
+                                 sentencePause: settings.sentencePause,
+                                 periodEndsSentence: settings.periodEndsSentence)
     }
 
     func canTryOut(_ key: String) -> Bool { readableHere(key) }

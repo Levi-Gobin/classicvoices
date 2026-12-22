@@ -670,6 +670,9 @@ static HRESULT speak(Engine *e, const SPVTEXTFRAG *frags, ISpTTSEngineSite *site
     vxs_set_steady_pauses(e->vxs, (int)user_setting(L"SteadyPauses", 1));
     vxs_set_spelling_pauses(e->vxs, (int)user_setting(L"SpellingPauses", 0));
     vxs_set_spell_lowercase(e->vxs, (int)user_setting(L"SpellLowercase", 0));
+    vxs_set_paren_pauses(e->vxs, (int)user_setting(L"ParenPauses", 1));
+    vxs_set_sentence_pause(e->vxs, (int)user_setting(L"SentencePause", 1));
+    vxs_set_period_ends_sentence(e->vxs, (int)user_setting(L"PeriodEndsSentence", 0));
     long rate = 0;
     USHORT volume = 100;
     site->lpVtbl->GetRate(site, &rate);

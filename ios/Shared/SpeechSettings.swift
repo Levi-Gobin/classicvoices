@@ -32,6 +32,13 @@ struct SpeechSettings: Codable, Equatable {
     var spellingPauses = false
     /// Spelled capitals said as lowercase letters, without "capital" before them (vxs_set_spell_lowercase).
     var spellLowercase = false
+    /// An opening parenthesis or bracket after a word pauses as a comma does (vxs_set_paren_pauses).
+    var parenPauses = true
+    /// The pause after each sentence, 0-9; 1 is the voices' own (vxs_set_sentence_pause).
+    var sentencePause = 1
+    /// A period before a lowercase word ends the sentence, except after an abbreviation the voice knows
+    /// (vxs_set_period_ends_sentence).
+    var periodEndsSentence = false
     /// The community pronunciation dictionaries (CommunityDictionary): opt in. Off, nothing is fetched.
     var communityDictionaries = false
     var rulesOverride: [String: Bool] = [:]
@@ -61,6 +68,9 @@ struct SpeechSettings: Codable, Equatable {
         steadyPauses = try c.decodeIfPresent(Bool.self, forKey: .steadyPauses) ?? steadyPauses
         spellingPauses = try c.decodeIfPresent(Bool.self, forKey: .spellingPauses) ?? spellingPauses
         spellLowercase = try c.decodeIfPresent(Bool.self, forKey: .spellLowercase) ?? spellLowercase
+        parenPauses = try c.decodeIfPresent(Bool.self, forKey: .parenPauses) ?? parenPauses
+        sentencePause = try c.decodeIfPresent(Int.self, forKey: .sentencePause) ?? sentencePause
+        periodEndsSentence = try c.decodeIfPresent(Bool.self, forKey: .periodEndsSentence) ?? periodEndsSentence
         communityDictionaries = try c.decodeIfPresent(Bool.self, forKey: .communityDictionaries) ?? communityDictionaries
         rulesOverride = try c.decodeIfPresent([String: Bool].self, forKey: .rulesOverride) ?? [:]
         newerRulesOverride = try c.decodeIfPresent([String: Bool].self, forKey: .newerRulesOverride) ?? [:]

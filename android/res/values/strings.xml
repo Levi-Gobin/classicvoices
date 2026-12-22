@@ -155,6 +155,12 @@
     <string name="setting_spelling_pauses">Spelling pauses</string>
     <string name="setting_spelling_pauses_explained">The voices pause before, between and after spelled letters. When off, spelling is as fast as other speech. iOS 3 and 4 voices always pause.</string>
     <string name="setting_spell_lowercase">Lowercase spelling</string>
+    <string name="setting_paren_pauses">Parenthesis pauses</string>
+    <string name="setting_paren_pauses_explained">Voices pause before an opening parenthesis or bracket that follows a word, as they do after a comma. When off, voices pause there after most words but not after all of them.</string>
+    <string name="setting_sentence_pause">Sentence pause</string>
+    <string name="setting_sentence_pause_explained">The length of the pause after each sentence, from 0 (about 0.1 seconds) to 9 (about 2 seconds). Each step adds about 0.2 seconds. 1 is the length the voices use.</string>
+    <string name="setting_period_ends_sentence">Sentence breaks at periods</string>
+    <string name="setting_period_ends_sentence_explained">Voices do not end a sentence at a period when the next word starts with a lowercase letter. When on, they do, except after abbreviations the voice knows, such as “Dr.” or “e.g.”.</string>
     <string name="setting_spell_lowercase_explained">Capital letters are spelled the same as lowercase letters, without “capital” before them. TalkBack can still indicate capitals with its own setting.</string>
     <string name="setting_dev_builds">Development builds</string>
     <string name="setting_dev_builds_explained">When off, Classic Voices updates to each release. When on, it updates to development builds, which are newer but less tested, and checks for them every hour when the app is opened.</string>

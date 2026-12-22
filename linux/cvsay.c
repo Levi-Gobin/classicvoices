@@ -52,8 +52,8 @@ static void put32(unsigned char *p, uint32_t v) { p[0] = v; p[1] = v >> 8; p[2] 
 int main(int argc, char **argv) {
     const char *voice = NULL, *lang = NULL, *outp = NULL, *autofor = NULL, *safe = NULL, *entries = NULL;
     int rate = 100, pitch = 100, list = 0, quiet = 0, norules = 0, newer = 0, tone = 0, dicts = 0, lower = 0, opt;
-    int raw = 0, info = 0;
-    while ((opt = getopt(argc, argv, "lv:L:r:p:o:qnNDTcA:S:E:ePW")) != -1) {
+    int raw = 0, info = 0, noparen = 0, wait = -1, periods = 0;
+    while ((opt = getopt(argc, argv, "lv:L:r:p:o:qnNDTcA:S:E:ePWB:Yw:")) != -1) {
         switch (opt) {
         case 'l': list = 1; break;
         case 'v': voice = optarg; break;
@@ -73,8 +73,11 @@ int main(int argc, char **argv) {
         case 'e': raw = 1; break;
         case 'P': info = 'P'; break;
         case 'W': info = 'W'; break;
+        case 'B': noparen = !atoi(optarg); break;
+        case 'w': wait = atoi(optarg); break;
+        case 'Y': periods = 1; break;
         default:
-            fprintf(stderr, "usage: %s -l | [-v VOICE] [-L LANG] [-r RATE%%] [-p PITCH%%] [-o out.wav] [-n: no rules] [-N: newer rules] [-T: tone as on iPhone and Mac] [-c: no \"capital\" when spelling] [-S SAFE_VOICE_KEY] [-E ENTRIES_FILE] [-e: engine text] TEXT...\n"
+            fprintf(stderr, "usage: %s -l | [-v VOICE] [-L LANG] [-r RATE%%] [-p PITCH%%] [-o out.wav] [-n: no rules] [-N: newer rules] [-T: tone as on iPhone and Mac] [-c: no \"capital\" when spelling] [-B 0: no parenthesis pauses] [-w 0-9: sentence pause] [-Y: periods end sentences] [-S SAFE_VOICE_KEY] [-E ENTRIES_FILE] [-e: engine text] TEXT...\n"
                     "       %s -A VOICE_KEY: for each language, the voice automatic language switching picks\n"
                     "       %s -v VOICE -P | -W: X-SAMPA symbols' engine text / words' X-SAMPA, from stdin\n", argv[0], argv[0], argv[0]);
             return 2;
@@ -169,6 +172,9 @@ int main(int argc, char **argv) {
     vxs_set_cache_dir(s, cv_cache_dir(&paths));
     vxs_set_apple_tone(s, tone);
     vxs_set_spell_lowercase(s, lower);
+    vxs_set_paren_pauses(s, !noparen);
+    if (wait >= 0) vxs_set_sentence_pause(s, wait);
+    vxs_set_period_ends_sentence(s, periods);
     if (safe) vxs_set_safe_voice(s, safe);
     CvUtterance u;
     CvPhonemeVoice pv = {paths.voices, paths.downloads, v->key, v->language};

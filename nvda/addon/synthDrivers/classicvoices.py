@@ -11,7 +11,7 @@ import nvwave
 from logHandler import log
 from speech.commands import (BreakCommand, CharacterModeCommand, IndexCommand, LangChangeCommand,
                              PhonemeCommand, PitchCommand, RateCommand, VolumeCommand)
-from autoSettingsUtils.driverSetting import BooleanDriverSetting
+from autoSettingsUtils.driverSetting import BooleanDriverSetting, NumericDriverSetting
 from synthDriverHandler import SynthDriver, VoiceInfo, synthDoneSpeaking, synthIndexReached
 
 from ._classicvoices import dicts as cv_dicts
@@ -93,7 +93,8 @@ class SynthDriver(SynthDriver):
         SynthDriver.RateSetting(),
         SynthDriver.PitchSetting(),
         SynthDriver.VolumeSetting(),
-        # Access keys: NVDA's Speech panel uses a, b, c, d, h, i, l, n, o, p, r, s, t, v and z; these use the rest.
+        # Access keys: NVDA's Speech panel uses a, b, c, d, h, i, l, n, o, p, r, s, t, v and z; these use the rest
+        # (Parenthesis pauses and Sentence pause have no free letter, so they have none).
         # Translators: a setting: the regular expressions iOS ran over text before the engine saw it.
         BooleanDriverSetting("pronunciationRules", _("Apple's pronunciation r&ules"), defaultVal=True),
         # Translators: a setting: Apple's later pronunciation dictionary and rules, added to each voice's own.
@@ -106,6 +107,13 @@ class SynthDriver(SynthDriver):
         BooleanDriverSetting("spellingPauses", _("Spellin&g pauses"), defaultVal=False),
         # Translators: a setting: capital letters are spelled like small ones, without "capital" before them.
         BooleanDriverSetting("spellLowercase", _("Lo&wercase spelling"), defaultVal=False),
+        # Translators: a setting: the voice pauses before an opening parenthesis or bracket after a word, as after a comma.
+        BooleanDriverSetting("parenPauses", _("Parenthesis pauses"), defaultVal=True),
+        # Translators: a setting: the length of the pause after each sentence, 0 to 9 (1 is the voices' own).
+        NumericDriverSetting("sentencePause", _("Sentence pause"), defaultVal=1, minVal=0, maxVal=9, minStep=1,
+                             normalStep=1, largeStep=1),
+        # Translators: a setting: a period ends the sentence even when the next word starts with a lowercase letter.
+        BooleanDriverSetting("periodEndsSentence", _("Sentence brea&ks at periods"), defaultVal=False),
         # Translators: a setting: pronunciation fixes written by Classic Voices users, fetched from the internet.
         BooleanDriverSetting("communityDictionaries", _("Communit&y dictionaries"), defaultVal=False),
     )
@@ -140,6 +148,9 @@ class SynthDriver(SynthDriver):
         self._steady = True
         self._spellPauses = False
         self._spellLower = False
+        self._parenPauses = True
+        self._sentencePause = 1
+        self._periodEnds = False
         self._dicts = False  # community dictionaries: opt in
         self._voice = next(iter(self._voices))
         self._lang_cache = {}
@@ -157,6 +168,9 @@ class SynthDriver(SynthDriver):
         self._speaker.set_steady_pauses(self._steady)
         self._speaker.set_spelling_pauses(self._spellPauses)
         self._speaker.set_spell_lowercase(self._spellLower)
+        self._speaker.set_paren_pauses(self._parenPauses)
+        self._speaker.set_sentence_pause(self._sentencePause)
+        self._speaker.set_period_ends_sentence(self._periodEnds)
         self._speaker.set_safe_voice(self._safe_voice(self._voice))
         self._speaker.preload(self._voice, self._pack(self._voice))
 
@@ -464,6 +478,27 @@ class SynthDriver(SynthDriver):
 
     def _set_communityDictionaries(self, value):
         self._dicts = bool(value)
+
+    def _get_parenPauses(self):
+        return self._parenPauses
+
+    def _set_parenPauses(self, value):
+        self._parenPauses = bool(value)
+        self._speaker.set_paren_pauses(self._parenPauses)
+
+    def _get_sentencePause(self):
+        return self._sentencePause
+
+    def _set_sentencePause(self, value):
+        self._sentencePause = max(0, min(9, int(value)))
+        self._speaker.set_sentence_pause(self._sentencePause)
+
+    def _get_periodEndsSentence(self):
+        return self._periodEnds
+
+    def _set_periodEndsSentence(self, value):
+        self._periodEnds = bool(value)
+        self._speaker.set_period_ends_sentence(self._periodEnds)
 
     def _get_spellingPauses(self):
         return self._spellPauses

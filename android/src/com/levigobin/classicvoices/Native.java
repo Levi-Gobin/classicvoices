@@ -35,6 +35,13 @@ final class Native {
     static native void setPauses(boolean steady, boolean spelling, boolean spellLowercase);
 
     /**
+     * A parenthesis or bracket after a word pauses as a comma does; the pause after each sentence (0-9, 1 is the
+     * voices' own); a period before a lowercase word ends the sentence unless the voice knows the word before it
+     * as an abbreviation. For the utterances begun from now on.
+     */
+    static native void setSentences(boolean parenPauses, int sentencePause, boolean periodsEndSentences);
+
+    /**
      * Starts an utterance; text is UTF-8. The dictionaries in dictDir (the person's own entries, and the fetched
      * community ones when community is set) and Apple's rules (the voice's own release's when ownRules, then the pack's, setRulesPack) run on its text,
      * never on markup or spelled text. Returns the segment count, or -1.

@@ -80,6 +80,19 @@ class Speaker:
         """Spelled capitals without "capital" before them (from the next utterance)."""
         self._lib.vxs_set_spell_lowercase(self._s, 1 if on else 0)
 
+    def set_paren_pauses(self, on):
+        """An opening parenthesis or bracket after a word pauses as a comma does (from the next utterance)."""
+        self._lib.vxs_set_paren_pauses(self._s, 1 if on else 0)
+
+    def set_sentence_pause(self, level):
+        """The pause after each sentence, 0-9; 1 is the voices' own (from the next utterance)."""
+        self._lib.vxs_set_sentence_pause(self._s, int(level))
+
+    def set_period_ends_sentence(self, on):
+        """A period before a lowercase word ends the sentence, except after an abbreviation the voice knows (from
+        the next utterance)."""
+        self._lib.vxs_set_period_ends_sentence(self._s, 1 if on else 0)
+
     def set_safe_voice(self, voice_key):
         """The voice that speaks when one won't open and neither will its
         compact version or the last voice that worked (None: none)."""

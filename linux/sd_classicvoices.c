@@ -41,6 +41,9 @@ static int g_tone = 1;  // roll off the top of the band as iPhone and Mac playba
 static int g_steady = 1;  // pauses as long as asked at any rate
 static int g_spell_pauses;  // spelling pauses around the letters, as the voices do
 static int g_spell_lower;   // spelled letters without "capital" before them
+static int g_paren = 1;     // a parenthesis after a word pauses as a comma does
+static int g_sentence_pause = 1;  // the pause after each sentence, 0-9
+static int g_period_ends;   // a period before a lowercase word ends the sentence
 static int g_dicts;  // the community pronunciation dictionaries (<data>/Dictionaries, cv_dict.h): opt in
 static CvPaths g_paths;
 static VxStream *g_stream;
@@ -77,6 +80,9 @@ static pthread_t g_worker;
 //   SteadyPauses 0                        let pauses shorten as the rate goes up, as the voices do
 //   SpellingPauses 1                      pause before, between and after spelled letters
 //   SpellLowercase 1                      spell capitals without saying "capital"
+//   ParenPauses 0                         let a parenthesis after some words go without a pause
+//   SentencePause 3                       the pause after each sentence, 0-9 (1: the voices' own)
+//   PeriodEndsSentence 1                  a period before a lowercase word ends the sentence
 //   CommunityDictionaries 1               the community pronunciation dictionaries in <data>/Dictionaries
 //   Debug 1                               log to Speech Dispatcher's module log
 // The Classic Voices app writes the speech settings to <data>/settings.conf, which wins.
@@ -97,6 +103,9 @@ static void read_config(const char *path) {
             else if (!strcasecmp(key, "SteadyPauses")) g_steady = atoi(val) != 0;
             else if (!strcasecmp(key, "SpellingPauses")) g_spell_pauses = atoi(val) != 0;
             else if (!strcasecmp(key, "SpellLowercase")) g_spell_lower = atoi(val) != 0;
+            else if (!strcasecmp(key, "ParenPauses")) g_paren = atoi(val) != 0;
+            else if (!strcasecmp(key, "SentencePause")) g_sentence_pause = atoi(val);
+            else if (!strcasecmp(key, "PeriodEndsSentence")) g_period_ends = atoi(val) != 0;
             else if (!strcasecmp(key, "CommunityDictionaries")) g_dicts = atoi(val) != 0;
         }
     }
@@ -291,6 +300,9 @@ static void speak_job(char *text, SPDMessageType type, unsigned gen) {
     vxs_set_steady_pauses(g_stream, g_steady);
     vxs_set_spelling_pauses(g_stream, g_spell_pauses);
     vxs_set_spell_lowercase(g_stream, g_spell_lower);
+    vxs_set_paren_pauses(g_stream, g_paren);
+    vxs_set_sentence_pause(g_stream, g_sentence_pause);
+    vxs_set_period_ends_sentence(g_stream, g_period_ends);
     vxs_set_rules_pack(g_stream, pk);
     DBG("speak %s (%zu segments) %s", v->key, u.n, text);
 

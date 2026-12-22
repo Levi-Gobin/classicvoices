@@ -1095,7 +1095,10 @@ public class MainActivity extends Activity implements ImportService.Listener {
                 .append(Data.appleTone(this) ? "on" : "off").append(", steady pauses ")
                 .append(Data.steadyPauses(this) ? "on" : "off").append(", spelling pauses ")
                 .append(Data.spellingPauses(this) ? "on" : "off").append(", no \"capital\" when spelling ")
-                .append(Data.spellLowercase(this) ? "on" : "off").append('\n');
+                .append(Data.spellLowercase(this) ? "on" : "off").append(", parenthesis pauses ")
+                .append(Data.parenPauses(this) ? "on" : "off").append(", sentence pause ")
+                .append(Data.sentencePause(this)).append(", sentence breaks at periods ")
+                .append(Data.periodEndsSentence(this) ? "on" : "off").append('\n');
         for (String e : ImportService.errors()) s.append("Error: ").append(e).append('\n');
         return s.toString().trim();
     }
@@ -1136,6 +1139,21 @@ public class MainActivity extends Activity implements ImportService.Listener {
         check("spell_lowercase", getString(R.string.setting_spell_lowercase), Data.spellLowercase(this),
                 pref("spell_lowercase"));
         text(getString(R.string.setting_spell_lowercase_explained));
+        check("paren_pauses", getString(R.string.setting_paren_pauses), Data.parenPauses(this), pref("paren_pauses"));
+        text(getString(R.string.setting_paren_pauses_explained));
+        List<String> levels = new ArrayList<>();
+        for (int i = 0; i <= 9; i++) levels.add(String.valueOf(i));
+        choice("sentence_pause", getString(R.string.setting_sentence_pause), levels, Data.sentencePause(this),
+                new Choice() {
+                    @Override
+                    public void chose(int i) {
+                        Data.prefs(MainActivity.this).edit().putInt("sentence_pause", i).apply();
+                    }
+                });
+        text(getString(R.string.setting_sentence_pause_explained));
+        check("period_ends_sentence", getString(R.string.setting_period_ends_sentence), Data.periodEndsSentence(this),
+                pref("period_ends_sentence"));
+        text(getString(R.string.setting_period_ends_sentence_explained));
         check("dev_builds", getString(R.string.setting_dev_builds), Update.dev(this),
                 new CompoundButton.OnCheckedChangeListener() {
                     @Override

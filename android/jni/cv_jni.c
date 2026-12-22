@@ -40,6 +40,9 @@ static int g_tone = 1;        // the top of the band rolled off as iPhone and Ma
 static int g_steady = 1;      // pauses as long as asked at any rate
 static int g_spell_pauses;    // spelling pauses around the letters, as the voices do
 static int g_spell_lower;     // spelled capitals without "capital" before them
+static int g_paren = 1;       // a parenthesis after a word pauses as a comma does
+static int g_sentence_pause = 1;  // the pause after a sentence, 0-9
+static int g_period_ends;     // a period before a lowercase word ends the sentence
 static atomic_int g_cancel;
 
 static char *dup_utf(JNIEnv *env, jstring s) {
@@ -179,6 +182,19 @@ JNIEXPORT void JNICALL Java_com_levigobin_classicvoices_Native_setPauses(JNIEnv 
     pthread_mutex_unlock(&g_mu);
 }
 
+// Pauses before a parenthesis after a word (vxs_set_paren_pauses), after each sentence (vxs_set_sentence_pause,
+// 0-9), and a period before a lowercase word ending the sentence (vxs_set_period_ends_sentence), from the next
+// utterance.
+JNIEXPORT void JNICALL Java_com_levigobin_classicvoices_Native_setSentences(JNIEnv *env, jclass cls, jboolean paren,
+                                                                            jint pause, jboolean periods) {
+    (void)env; (void)cls;
+    pthread_mutex_lock(&g_mu);
+    g_paren = paren ? 1 : 0;
+    g_sentence_pause = pause;
+    g_period_ends = periods ? 1 : 0;
+    pthread_mutex_unlock(&g_mu);
+}
+
 // Start an utterance. text is UTF-8; ssml != 0 parses markup. As on Linux and Windows: the dictionaries in dict_dir
 // (cv_dict.h: the person's own entries, and the fetched ones when community is set; null: none) and Apple's rules (the voice's own release's when own_rules, then the
 // pronunciation pack's, setRulesPack) run here, on the text and never on markup or spelled text.
@@ -202,6 +218,9 @@ static jint begin(JNIEnv *env, jstring key, jstring fallback, jstring language, 
     vxs_set_steady_pauses(g_stream, g_steady);
     vxs_set_spelling_pauses(g_stream, g_spell_pauses);
     vxs_set_spell_lowercase(g_stream, g_spell_lower);
+    vxs_set_paren_pauses(g_stream, g_paren);
+    vxs_set_sentence_pause(g_stream, g_sentence_pause);
+    vxs_set_period_ends_sentence(g_stream, g_period_ends);
     cv_free_utterance(&g_utt);
     const char *language_tag = lang ? lang : "";
     const CvRules *rules = cv_rules_for_voice_pack(g_voices_root, g_downloads_root, k, language_tag, own_rules ? 1 : 0,

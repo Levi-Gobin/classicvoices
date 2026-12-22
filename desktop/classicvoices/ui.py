@@ -644,6 +644,12 @@ class SettingsPanel(wx.ScrolledWindow):
                 lambda v: system.set_setting("SpellingPauses", v))
         p.check("Lowercase spelling", system.get_setting("SpellLowercase"),
                 lambda v: system.set_setting("SpellLowercase", v))
+        p.check("Parenthesis pauses", system.get_setting("ParenPauses"),
+                lambda v: system.set_setting("ParenPauses", v))
+        p.choice("Sentence pause", [(i, str(i)) for i in range(10)], system.get_setting("SentencePause"),
+                 lambda v: system.set_setting("SentencePause", v))
+        p.check("Sentence breaks at periods", system.get_setting("PeriodEndsSentence"),
+                lambda v: system.set_setting("PeriodEndsSentence", v))
         p.check("Community dictionaries", system.get_setting("CommunityDictionaries"),
                 self.set_dictionaries)
         p.button("Edit dictionaries...", self.frame.edit_dictionaries)
@@ -661,6 +667,12 @@ class SettingsPanel(wx.ScrolledWindow):
                "voices did (iOS 3 and 4 voices always pause). "
                "Lowercase spelling spells capital letters like lowercase letters, without saying “capital”; "
                "the screen reader can still indicate capitals. "
+               "Parenthesis pauses makes the voices pause before an opening parenthesis or bracket that "
+               "follows a word, as after a comma; without it they pause there after most words but not all. "
+               "Sentence pause is the length of the pause after each sentence, from 0 (about 0.1 seconds) to "
+               "9 (about 2 seconds); 1 is the length the voices use. The voices do not end a sentence at a "
+               "period when the next word starts with a lowercase letter; Sentence breaks at periods makes "
+               "them do so, except after abbreviations the voice knows, such as “Dr.” or “e.g.”. "
                "Community dictionaries are pronunciation corrections written by Classic Voices users for all "
                "voices of a language (github.com/nicopn/classicvoices-dicts). When on, Classic Voices "
                "downloads them and checks for updates every few hours while running. Edit dictionaries adds "

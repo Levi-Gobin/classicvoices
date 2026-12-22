@@ -55,6 +55,9 @@ def load():
     lib.vxs_set_spelling_pauses.argtypes = [c.c_void_p, c.c_int]
     lib.vxs_set_spell_lowercase.restype = None
     lib.vxs_set_spell_lowercase.argtypes = [c.c_void_p, c.c_int]
+    for name in ("vxs_set_paren_pauses", "vxs_set_sentence_pause", "vxs_set_period_ends_sentence"):
+        getattr(lib, name).restype = None
+        getattr(lib, name).argtypes = [c.c_void_p, c.c_int]
     lib.vxs_text_xsampa.restype = c.c_void_p
     lib.vxs_text_xsampa.argtypes = [c.c_void_p, c.c_char_p, c.c_char_p, c.c_char_p]
     lib.vxs_engine_pitch.restype = c.c_int
@@ -102,7 +105,7 @@ def load():
     lib.vx_lhp_span_to_xsampa.argtypes = [c.c_char_p, c.c_char_p]
     lib.cv_rules_listing.restype = c.c_void_p
     lib.cv_rules_listing.argtypes = [c.c_char_p, c.c_char_p, c.c_char_p, c.c_char_p, c.c_int, c.c_char_p]
-    if lib.cv_abi_version() != 11:
+    if lib.cv_abi_version() != 12:
         raise OSError("cvengine ABI mismatch")
     _lib = lib
     return lib

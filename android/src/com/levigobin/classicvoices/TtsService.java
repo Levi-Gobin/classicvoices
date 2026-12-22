@@ -227,6 +227,7 @@ public class TtsService extends TextToSpeechService {
         Native.setRulesPack(pack);
         Native.setAppleTone(Data.appleTone(this));
         Native.setPauses(Data.steadyPauses(this), Data.spellingPauses(this), Data.spellLowercase(this));
+        Native.setSentences(Data.parenPauses(this), Data.sentencePause(this), Data.periodEndsSentence(this));
         boolean community = Dictionaries.enabled(this);
         if (community) Dictionaries.refreshIfDue(this);
         int began;

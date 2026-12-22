@@ -109,7 +109,9 @@ public final class ClassicVoicesAudioUnit: AVSpeechSynthesisProviderAudioUnit {
                                  resetCommands: settings.resetCommandsEnabled(entry?.identifier ?? ""),
                                  twentyFourHour: settings.twentyFourHour, modernRate: settings.modernRate,
                                  steadyPauses: settings.steadyPauses, spellingPauses: settings.spellingPauses,
-                                 spellLowercase: settings.spellLowercase)
+                                 spellLowercase: settings.spellLowercase, parenPauses: settings.parenPauses,
+                                 sentencePause: settings.sentencePause,
+                                 periodEndsSentence: settings.periodEndsSentence)
         dumpRenderLog(start: previous.0, count: previous.1, renders: previous.2)
         if !previousKey.isEmpty { SpeechLog.add(key: previousKey, start: previous.0, stats: previousStats) }
         statsKey = key

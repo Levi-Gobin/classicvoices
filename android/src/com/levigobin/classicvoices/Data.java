@@ -246,6 +246,12 @@ final class Data {
 
     static boolean spellLowercase(Context c) { return prefs(c).getBoolean("spell_lowercase", false); }
 
+    static boolean parenPauses(Context c) { return prefs(c).getBoolean("paren_pauses", true); }
+
+    static int sentencePause(Context c) { return Math.max(0, Math.min(9, prefs(c).getInt("sentence_pause", 1))); }
+
+    static boolean periodEndsSentence(Context c) { return prefs(c).getBoolean("period_ends_sentence", false); }
+
     static boolean hasEngine(Context c, String build) {
         return new File(new File(voicesDir(c), build), "voiced").isFile();
     }

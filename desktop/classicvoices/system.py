@@ -163,25 +163,38 @@ def open_folder(path):
 # SteadyPauses keeps a pause as long as asked at any rate (vxs_set_steady_pauses);
 # SpellingPauses lets spelling pause around the letters (vxs_set_spelling_pauses).
 # SpellLowercase spells capitals without "capital" before them (vxs_set_spell_lowercase).
+# ParenPauses pauses before a parenthesis after a word (vxs_set_paren_pauses); SentencePause is the pause after
+# each sentence, 0-9 (vxs_set_sentence_pause, the only number here); PeriodEndsSentence ends a sentence at a period
+# before a lowercase word (vxs_set_period_ends_sentence).
 # CommunityDictionaries applies the community pronunciation dictionaries in
 # <data>/Dictionaries (opt in; the app fetches them, cv_dict.h reads them).
 # PublishDictionaries publishes the person's dictionary changes once a day
 # while the app runs (opt in, as on the Mac; Publish now always works).
 SETTINGS = {"PronunciationRules": True, "PitchFallback": True, "NewerPronunciation": False, "FastCodeAuto": True,
             "AppleTone": True, "SteadyPauses": True, "SpellingPauses": False, "SpellLowercase": False, "CommunityDictionaries": False,
-            "PublishDictionaries": False}
+            "PublishDictionaries": False, "ParenPauses": True, "SentencePause": 1, "PeriodEndsSentence": False}
+
+
+def _typed(name, value):
+    """A stored value as the setting's kind: on or off, or a number."""
+    if isinstance(SETTINGS[name], bool):
+        return bool(int(value))
+    try:
+        return int(value)
+    except ValueError:
+        return SETTINGS[name]
 
 if IS_WIN:
     def get_setting(name):
         try:
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Classic Voices") as k:
-                return bool(winreg.QueryValueEx(k, name)[0])
+                return _typed(name, winreg.QueryValueEx(k, name)[0])
         except OSError:
             return SETTINGS[name]
 
     def set_setting(name, value):
         with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r"Software\Classic Voices") as k:
-            winreg.SetValueEx(k, name, 0, winreg.REG_DWORD, 1 if value else 0)
+            winreg.SetValueEx(k, name, 0, winreg.REG_DWORD, int(value))
 else:
     def _settings_path():
         return os.path.join(data_root(), "settings.conf")
@@ -200,11 +213,11 @@ else:
 
     def get_setting(name):
         v = _read_settings().get(name)
-        return SETTINGS[name] if v is None else v != "0"
+        return SETTINGS[name] if v is None else _typed(name, v)
 
     def set_setting(name, value):
         s = _read_settings()
-        s[name] = "1" if value else "0"
+        s[name] = str(int(value))
         os.makedirs(data_root(), exist_ok=True)
         with open(_settings_path(), "w", encoding="utf-8") as f:
             f.write("# Classic Voices settings (the app writes this; the speech module reads it)\n")
@@ -332,6 +345,9 @@ class WinPlayer(Player):
         s = self._stream()
         self._lib.vxs_set_rules_pack(s, pack.encode("utf-8") if pack else None)
         self._lib.vxs_set_apple_tone(s, 1 if get_setting("AppleTone") else 0)
+        self._lib.vxs_set_paren_pauses(s, 1 if get_setting("ParenPauses") else 0)
+        self._lib.vxs_set_sentence_pause(s, int(get_setting("SentencePause")))
+        self._lib.vxs_set_period_ends_sentence(s, 1 if get_setting("PeriodEndsSentence") else 0)
         self._lib.vxs_start(s, key.encode("utf-8"), text.encode("utf-8"), int(rate), 100, -1, 0)
         fmt = WAVEFORMATEX(1, 1, 22050, 44100, 2, 16, 0)
         h = ctypes.c_void_p()
@@ -429,6 +445,11 @@ class CliPlayer(Player):
             args.append("-N")
         if get_setting("AppleTone"):
             args.append("-T")
+        if not get_setting("ParenPauses"):
+            args += ["-B", "0"]
+        args += ["-w", str(int(get_setting("SentencePause")))]
+        if get_setting("PeriodEndsSentence"):
+            args.append("-Y")
         tmp = None
         if engine:
             args.append("-e")

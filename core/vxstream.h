@@ -141,6 +141,18 @@ void vxs_set_spelling_pauses(VxStream *s, int on);
 // Spelled letters said without "capital" before them: they're lowercased first (off by default).
 void vxs_set_spell_lowercase(VxStream *s, int on);
 
+// An opening parenthesis or bracket after a word pauses as a comma does: the voices themselves pause there after
+// most words but not after some ("for (uint i)"). On by default. Vocalizer voices; from the next utterance on.
+void vxs_set_paren_pauses(VxStream *s, int on);
+// The pause after each sentence: 0 (about 60 ms) to 9 (about 1.8 s), about 200 ms a step; 1 is the voices' own
+// (the engine's wait factor). Vocalizer voices, every iOS and Mac release; MacinTalk has none. From the next
+// utterance on.
+void vxs_set_sentence_pause(VxStream *s, int level);
+// A period followed by a lowercase word ends the sentence, as before a capital, unless the voice takes the word
+// before it for an abbreviation ("e.g.", "Dr."; each voice knows its own language's). Off by default: the voices
+// go on after the period then. Vocalizer voices; from the next utterance on.
+void vxs_set_period_ends_sentence(VxStream *s, int on);
+
 // How the voice says a word, as X-SAMPA (malloc'd), or NULL (MacinTalk, or a sound it can't tell): the dictionary
 // editors' Convert to Phonemes. No stress marks (the engine doesn't report stress). Uses the stream's engine: call
 // it on a stream that isn't speaking.

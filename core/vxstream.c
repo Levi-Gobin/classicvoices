@@ -98,6 +98,8 @@ typedef struct {
     int dots_said;  // a syllable mark (.) in phonetic input: 0 not yet tried, 1 taken as one, 2 read as punctuation
     struct { char word[64]; size_t stem; char *lhp; } spliced[32];  // word endings as this voice says them
     int nspliced;  // (spliced_suffix; a ring once full)
+    struct { char word[32]; int ends; } abbrev[64];  // words before a period: does the voice end a sentence there?
+    int nabbrev;   // (period_ends_sentence; a ring once full)
 } EngineSlot;
 
 static void slot_forget(EngineSlot *e) {   // what was learnt about the voice, when another takes the slot
@@ -107,6 +109,7 @@ static void slot_forget(EngineSlot *e) {   // what was learnt about the voice, w
     e->nspelled = e->spelled_cap = e->spelled_read = 0;
     for (int i = 0; i < 32 && i < e->nspliced; i++) free(e->spliced[i].lhp);
     e->nspliced = 0;
+    e->nabbrev = 0;
     e->sym_read = 0;
     e->dots_said = 0;
 }
@@ -155,6 +158,9 @@ struct VxStream {
     _Atomic int pauses_shorten;    // vxs_set_steady_pauses(0)
     _Atomic int spelling_pauses;   // vxs_set_spelling_pauses(1)
     _Atomic int spell_lowercase;   // vxs_set_spell_lowercase(1)
+    _Atomic int no_paren_pauses;   // vxs_set_paren_pauses(0)
+    _Atomic int sentence_pause;    // vxs_set_sentence_pause: the engines' wait factor plus 1 (0: the engine's own, 1)
+    _Atomic int period_ends;       // vxs_set_period_ends_sentence(1)
     _Atomic uint64_t generation;
 
     // where each word of the current utterance starts (vxs_read_words)
@@ -2001,6 +2007,128 @@ static size_t utf8_char_len(const char *c) {
     return n;
 }
 
+static uint32_t lower_same_length(uint32_t c);
+
+// The code point at c (UTF-8), its length in *len (0 if there isn't one).
+static uint32_t utf8_at(const char *c, size_t *len) {
+    size_t n = utf8_char_len(c);
+    *len = n;
+    if (n <= 1) return n ? (unsigned char)*c : 0;
+    uint32_t cp = (unsigned char)c[0] & (0x7F >> n);
+    for (size_t i = 1; i < n; i++) cp = cp << 6 | ((unsigned char)c[i] & 0x3F);
+    return cp;
+}
+
+static size_t utf8_put(char *o, uint32_t cp) {
+    if (cp < 0x80) { o[0] = (char)cp; return 1; }
+    if (cp < 0x800) { o[0] = (char)(0xC0 | cp >> 6); o[1] = (char)(0x80 | (cp & 0x3F)); return 2; }
+    o[0] = (char)(0xE0 | cp >> 12); o[1] = (char)(0x80 | (cp >> 6 & 0x3F)); o[2] = (char)(0x80 | (cp & 0x3F));
+    return 3;
+}
+
+// A lowercase letter's capital (among lower_same_length's letters); 0 for anything else: a capital, a letter
+// without case, punctuation.
+static uint32_t upper_same_length(uint32_t c) {
+    const uint32_t cand[] = {c - 32, c - 80, c - 1, c + 1, 0x178};
+    for (size_t i = 0; i < sizeof cand / sizeof cand[0]; i++)
+        if (cand[i] != c && cand[i] < 0x10000 && lower_same_length(cand[i]) == c) return cand[i];
+    return 0;
+}
+
+// Does the segment so far end with a letter or digit (spaces after it allowed)? Not after punctuation or a
+// command.
+static int ends_with_word(const char *seg, size_t m) {
+    while (m && seg[m - 1] == ' ') m--;
+    if (!m) return 0;
+    unsigned char b = (unsigned char)seg[m - 1];
+    if (b < 0x80) return isalnum(b);
+    size_t i = m - 1, n;
+    while (i && ((unsigned char)seg[i] & 0xC0) == 0x80 && m - i < 4) i--;
+    uint32_t cp = utf8_at(seg + i, &n);
+    if (!n || i + n != m) return 0;
+    return !(cp < 0xC0 || cp == 0xD7 || cp == 0xF7 || cp == 0x60C || cp == 0x61B || cp == 0x61F ||
+             (cp >= 0x66A && cp <= 0x66D) || (cp >= 0x2000 && cp <= 0x2BFF) || (cp >= 0x3000 && cp <= 0x303F) ||
+             (cp >= 0xFE10 && cp <= 0xFE6F) || (cp >= 0xFF01 && cp <= 0xFF0F) || (cp >= 0xFF1A && cp <= 0xFF20) ||
+             (cp >= 0xFF3B && cp <= 0xFF40) || cp >= 0xFF5B);
+}
+
+typedef struct { uint32_t after; int ends, known; } SentenceProbe;
+
+// The next sentence reported at the next word, or that word reported without one: known, and the rest isn't said
+static void probe_sentence(void *ctx, uint32_t kind, uint32_t pos, uint32_t len, uint32_t sample) {
+    SentenceProbe *p = ctx;
+    (void)len; (void)sample;
+    if (p->known || pos < p->after) return;
+    if (kind == VX_MARK_SENTENCE) p->ends = p->known = 1;
+    else if (kind == VX_MARK_WORD) p->known = 1;
+}
+
+static int probe_sentence_pcm(void *ctx, const int16_t *x, size_t n) {
+    (void)x; (void)n;
+    return ((SentenceProbe *)ctx)->known;
+}
+
+// Does the voice end a sentence at a period after this word, when the next word starts with a capital? The voice
+// knows its own language's abbreviations: "Mr. Smith", "e.g. The" and "z.B. Das" go on, "etc. The" ends. Asked
+// once per word (the next word is the one in the text, capitalised) and remembered for the voice.
+static int voice_ends_sentence(EngineSlot *e, Vx *vx, const char *word, size_t wl, const char *next) {
+    if (wl >= sizeof e->abbrev[0].word) return 1;  // (no abbreviation is that long)
+    int have = e->nabbrev < 64 ? e->nabbrev : 64;
+    for (int i = 0; i < have; i++)
+        if (strlen(e->abbrev[i].word) == wl && !memcmp(e->abbrev[i].word, word, wl)) return e->abbrev[i].ends;
+    static const char kPre[] = "\x1b\\rate=400\\\x1b\\tn=normal\\";
+    char t[sizeof kPre + 32 + 2 + 40];
+    size_t o = sizeof kPre - 1, cl;
+    memcpy(t, kPre, o);
+    memcpy(t + o, word, wl);
+    o += wl;
+    t[o++] = '.';
+    // the next sentence is reported from the space after the period (counted in UTF-16 units: at least the
+    // characters)
+    SentenceProbe pr = {0, 0, 0};
+    for (size_t i = 0; i < o; i += utf8_char_len(t + i) ? utf8_char_len(t + i) : 1) pr.after++;
+    t[o++] = ' ';
+    uint32_t c = utf8_at(next, &cl), up = cl ? upper_same_length(c) : 0;
+    if (!up) return 1;
+    o += utf8_put(t + o, up);
+    for (const char *n = next + cl; *n && *n != ' ' && *n != 0x1b && o < sizeof t - 5;) {
+        size_t l = utf8_char_len(n);
+        if (!l) break;
+        memcpy(t + o, n, l);
+        o += l;
+        n += l;
+    }
+    t[o] = 0;
+    vx_set_word_callback(vx, probe_sentence, &pr);
+    int rc = vx_speak_utf8(vx, t, probe_sentence_pcm, &pr);
+    vx_set_word_callback(vx, NULL, NULL);
+    int ends = pr.known || !rc ? pr.ends : 1;
+    int at = e->nabbrev++ % 64;
+    memcpy(e->abbrev[at].word, word, wl);
+    e->abbrev[at].word[wl] = 0;
+    e->abbrev[at].ends = ends;
+    return ends;
+}
+
+// A period that ends a sentence even before a lowercase word (vxs_set_period_ends_sentence), at p: after a word
+// (not "..."), then spaces, then a lowercase letter, where the voice doesn't take the word for an abbreviation and
+// the word has no period of its own (abbreviations of several words, which some voices let end a sentence).
+static int period_ends_sentence(VxStream *s, Vx *vx, const char *text, const char *p) {
+    if (*p != '.' || p == text || p[-1] == '.' || p[-1] == ' ' || (p[1] != ' ' && p[1] != '\n' && p[1] != '\t'))
+        return 0;
+    const char *n = p + 1;
+    while (*n == ' ' || *n == '\n' || *n == '\t') n++;
+    size_t cl;
+    uint32_t c = utf8_at(n, &cl);
+    if (!cl || !upper_same_length(c)) return 0;
+    const char *w = p;
+    while (w > text && w[-1] != ' ' && w[-1] != '\n' && w[-1] != '\t' && w[-1] != '\\') w--;
+    if (w == p || memchr(w, '.', (size_t)(p - w))) return 0;  // a period inside the word: "z.B.", "e.g."
+    EngineSlot *e = NULL;
+    for (int i = 0; i < MAX_ENGINES; i++) if (s->engines[i].vx == vx) e = &s->engines[i];
+    return !e || voice_ends_sentence(e, vx, w, (size_t)(p - w), n);
+}
+
 static int speak_segmented(VxStream *s, Vx *vx, const char *primary_key, const char *fallback_key, int rate, int volume,
                            Sink *k, const char *text, int pitch, int inline_pitch, int percent_pitch, int inline_prosody) {
     static const char kEos[] = "\x1b\\eos=1\\", kPitch[] = "\x1b\\pitch=";
@@ -2037,6 +2165,13 @@ static int speak_segmented(VxStream *s, Vx *vx, const char *primary_key, const c
     } while (0)
     int inline_spell = inline_prosody && !(fallback_key && pitch != 50) && strstr(text, kSpellOn) &&
                        plain_text_beyond_spelling(text);
+    // An opening parenthesis or bracket after a word pauses as a comma does (vxs_set_paren_pauses): the voices
+    // pause there after most words, but not after some ("for (uint i)", "call foo (x)"), and with the comma the
+    // audio is the same as where they do
+    int paren_pauses = !atomic_load(&s->no_paren_pauses);
+    int period_ends = atomic_load(&s->period_ends), sp = atomic_load(&s->sentence_pause);
+    int phon = 0;  // inside phonetic input (its '.' is a syllable mark)
+    const char *forced_eos = NULL;  // a sentence ends here (period_ends_sentence)
 #define SEG_PUT(str, len, from) do { \
         if (m + (size_t)(len) + 1 > cap) { \
             cap = (m + (size_t)(len) + 1) * 2; \
@@ -2054,8 +2189,9 @@ static int speak_segmented(VxStream *s, Vx *vx, const char *primary_key, const c
         int sticky_kind = -1;
         for (int i = 0; i < NSTICKY && !at_end; i++)
             if (strncmp(p, kSticky[i], strlen(kSticky[i])) == 0) sticky_kind = i;
+        int forced = !at_end && p == forced_eos;
         int is_prosody = !inline_prosody && (sticky_kind == STICKY_RATE || sticky_kind == STICKY_VOL);
-        if (at_end || is_eos || is_pitch || is_prosody) {
+        if (at_end || is_eos || forced || is_pitch || is_prosody) {
             seg[m] = 0;
             int has_text = 0;  // anything but spaces and commands
             for (size_t i = 0; i < m; i++) {
@@ -2072,7 +2208,11 @@ static int speak_segmented(VxStream *s, Vx *vx, const char *primary_key, const c
                         fb_tried = 1;
                         fb = engine_for_opt(s, fallback_key, s->cur_pack, 1, primary_key);
                         if (fb && vx_sample_rate(fb) != vx_sample_rate(vx)) fb = NULL;
-                        if (fb) { vx_set_param(fb, 3, (uint32_t)rate); vx_set_param(fb, 2, (uint32_t)volume); }
+                        if (fb) {
+                            vx_set_param(fb, 3, (uint32_t)rate);
+                            vx_set_param(fb, 2, (uint32_t)volume);
+                            vx_set_param(fb, 5, (uint32_t)(sp ? sp - 1 : 1));
+                        }
                         else os_log_info(OS_LOG_DEFAULT, "CLASSICVOICES no compact fallback %{public}s for %{public}s: %{public}s",
                                          fallback_key, primary_key, s->err);
                     }
@@ -2120,6 +2260,7 @@ static int speak_segmented(VxStream *s, Vx *vx, const char *primary_key, const c
             m = 0;
             if (at_end) break;
             if (is_eos) p += sizeof kEos - 1;
+            else if (forced) forced_eos = NULL;
             else {
                 const char *num = p + (is_pitch ? sizeof kPitch - 1 : strlen(kSticky[sticky_kind]));
                 int v = atoi(num);
@@ -2175,11 +2316,13 @@ static int speak_segmented(VxStream *s, Vx *vx, const char *primary_key, const c
         if ((pin = phonetic_in(p, &pout)) && m >= strlen(pout) && !memcmp(seg + m - strlen(pout), pout, strlen(pout))) {
             m -= strlen(pout);
             p += pin;
+            phon = 1;
             continue;
         }
         if (pending_pre && (pin = phonetic_in(p, &pout))) {
             SEG_PUT(p, pin, pending_at);
             p += pin;
+            phon = 1;
             PUT_PENDING_PREFIX(p);
             continue;
         }
@@ -2243,6 +2386,7 @@ static int speak_segmented(VxStream *s, Vx *vx, const char *primary_key, const c
                 SEG_PUT(pout, strlen(pout), rest - text);
             }
             p = rest + rl;
+            phon = 0;
             continue;
         }
         if (sticky_kind >= 0) {  // inline: keep it, and remember it for the next piece
@@ -2265,7 +2409,12 @@ static int speak_segmented(VxStream *s, Vx *vx, const char *primary_key, const c
             SEG_PUT(cmd, len, cmd_at - text);
             continue;
         }
+        if (!strncmp(p, "\x1b\\toi=", 6)) phon = !strncmp(p, "\x1b\\toi=lhp\\", 10);
+        else if (!strncmp(p, "\x1b/+", 3)) phon = !phon;  // (iOS 4: the same switch both ways)
+        int plain = !phon && !sticky[STICKY_TN][0];  // (not spelled, nor another text mode)
+        if (plain && paren_pauses && (*p == '(' || *p == '[') && ends_with_word(seg, m)) SEG_PUT(",", 1, p - text);
         SEG_PUT(p, 1, p - text);
+        if (plain && period_ends && *p == '.' && period_ends_sentence(s, vx, text, p)) forced_eos = p + 1;
         p++;
     }
 #undef SEG_PUT
@@ -2576,6 +2725,9 @@ static void *worker(void *arg) {
         if (vx && !atomic_load(&s->cancel)) {
             vx_set_param(vx, 3, (uint32_t)rate);
             vx_set_param(vx, 2, (uint32_t)volume);
+            // the pause after a sentence (vxs_set_sentence_pause); the engine's own is 1
+            int sp = atomic_load(&s->sentence_pause);
+            vx_set_param(vx, 5, (uint32_t)(sp ? sp - 1 : 1));
             // iOS 5-7 engines (Vocalizer 5.2.3) understand inline pitch commands
             char eb[16];
             engine_build(lang, eb, sizeof eb);
@@ -2674,6 +2826,11 @@ void vxs_set_steady_pauses(VxStream *s, int on) { atomic_store(&s->pauses_shorte
 void vxs_set_spelling_pauses(VxStream *s, int on) { atomic_store(&s->spelling_pauses, on ? 1 : 0); }
 
 void vxs_set_spell_lowercase(VxStream *s, int on) { atomic_store(&s->spell_lowercase, on ? 1 : 0); }
+void vxs_set_paren_pauses(VxStream *s, int on) { atomic_store(&s->no_paren_pauses, !on); }
+void vxs_set_sentence_pause(VxStream *s, int level) {
+    atomic_store(&s->sentence_pause, level < 0 ? 0 : (level > 9 ? 9 : level) + 1);
+}
+void vxs_set_period_ends_sentence(VxStream *s, int on) { atomic_store(&s->period_ends, on ? 1 : 0); }
 
 // Community dictionaries are for every voice of a language, so Convert to Phonemes writes what a dialect merges
 // as the dialect that keeps it apart says it (Nico's conventions): where a US voice says A or a flap and a British

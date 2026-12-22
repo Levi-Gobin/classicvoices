@@ -1202,6 +1202,34 @@ struct SpeechSettingsView: View {
                 Text("When on, capital letters are spelled like lowercase letters, without \u{201c}capital\u{201d} before them. VoiceOver can still indicate capitals in its own way, such as with a higher pitch. Does not apply to MacinTalk voices.")
             }
             Section {
+                Toggle("Parenthesis pauses", isOn: Binding(
+                    get: { library.settings.parenPauses },
+                    set: { v in library.updateSettings { $0.parenPauses = v } }))
+            } footer: {
+                Text("When on, voices pause before an opening parenthesis or bracket that follows a word, as they do after a comma. When off, voices pause there after most words but not after all of them. Does not apply to MacinTalk voices.")
+            }
+            Section {
+                Stepper(value: Binding(
+                    get: { library.settings.sentencePause },
+                    set: { v in library.updateSettings { $0.sentencePause = v } }), in: 0...9) {
+                    HStack {
+                        Text("Sentence pause")
+                        Spacer()
+                        Text("\(library.settings.sentencePause)")
+                    }
+                }
+                .accessibilityValue("\(library.settings.sentencePause)")
+            } footer: {
+                Text("The length of the pause after each sentence, from 0 (about 0.1 seconds) to 9 (about 2 seconds). Each step adds about 0.2 seconds. 1 is the length the voices use. Does not apply to MacinTalk voices.")
+            }
+            Section {
+                Toggle("Sentence breaks at periods", isOn: Binding(
+                    get: { library.settings.periodEndsSentence },
+                    set: { v in library.updateSettings { $0.periodEndsSentence = v } }))
+            } footer: {
+                Text("Voices do not end a sentence at a period when the next word starts with a lowercase letter. When on, they do, except after abbreviations the voice knows, such as \u{201c}Dr.\u{201d} or \u{201c}e.g.\u{201d}. Does not apply to MacinTalk voices.")
+            }
+            Section {
                 Picker("Rate scale", selection: Binding(
                     get: { library.settings.modernRate },
                     set: { v in library.updateSettings { $0.modernRate = v } })) {
