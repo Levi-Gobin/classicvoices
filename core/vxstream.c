@@ -208,6 +208,8 @@ static void engine_build(const char *key, char *out, size_t cap) {
         snprintf(out, cap, "ios6");
     } else if (strncmp(key, "siri7/", 6) == 0) {
         snprintf(out, cap, "ios7");  // iOS 7's Siri voices: Vocalizer 5.2.3, 7.1.2's engine (open_engine)
+    } else if (strncmp(key, "vcm/", 4) == 0) {
+        snprintf(out, cap, "%s", g_native_build[0] ? g_native_build : "ios5");
     } else {
         if (bl && key[bl - 1] == 'e') bl--;  // "ios6e" = enhanced voice for the iOS 6 engine
         // "ios70": the iOS 7.0 voices on iOS 7.0.6's own engine ("ios7" is
@@ -237,6 +239,53 @@ static Vx *open_engine(const char *root, const char *asset_root, const char *key
     snprintf(build, sizeof build, "%.*s", (int)(slash - key), key);
     snprintf(lang, sizeof lang, "%s", slash + 1);
     char voiced[1100], ldir[1200], cdir[1100];
+    if (strcmp(build, "vcm") == 0) {
+        snprintf(ldir, sizeof ldir, "%s/vcm/%s/broker.hdr", root, lang);
+        if (access(ldir, R_OK) == 0) {
+            snprintf(ldir, sizeof ldir, "%s/vcm/%s", root, lang);
+        } else if (asset_root && *asset_root) {
+            snprintf(ldir, sizeof ldir, "%s/vcm/%s", asset_root, lang);
+        } else {
+            snprintf(ldir, sizeof ldir, "%s/vcm/%s", root, lang);
+        }
+        char eng[16] = "ios5";
+        char epath[1300];
+        snprintf(epath, sizeof epath, "%s/engine", ldir);
+        FILE *ef = fopen(epath, "rb");
+        if (ef) {
+            size_t en = fread(eng, 1, sizeof eng - 1, ef);
+            fclose(ef);
+            eng[en] = 0;
+            while (en && (eng[en - 1] == '\n' || eng[en - 1] == '\r' || eng[en - 1] == ' ' || eng[en - 1] == '\t'))
+                eng[--en] = 0;
+            if (!eng[0]) snprintf(eng, sizeof eng, "ios5");
+        }
+        static const char *const kValidVcmEngines[] = {
+            "ios3", "ios4", "ios5", "ios6", "ios7", "ios70", "ios10", NULL};
+        int valid = 0;
+        for (int i = 0; kValidVcmEngines[i]; i++) {
+            if (strcmp(eng, kValidVcmEngines[i]) == 0) { valid = 1; break; }
+        }
+        if (!valid) {
+            snprintf(err, errlen, "bad vcm engine %s", eng);
+            return NULL;
+        }
+        snprintf(voiced, sizeof voiced, "%s/%s/voiced", root, eng);
+        snprintf(cdir, sizeof cdir, "%s/vcm/common_%s", root, eng);
+        if (access(cdir, F_OK) != 0) {
+            if (asset_root && *asset_root) {
+                snprintf(cdir, sizeof cdir, "%s/vcm/common_%s", asset_root, eng);
+                if (access(cdir, F_OK) != 0)
+                    snprintf(cdir, sizeof cdir, "%s/%s/TTSResources/common", root, eng);
+            } else {
+                snprintf(cdir, sizeof cdir, "%s/%s/TTSResources/common", root, eng);
+            }
+        }
+        snprintf(g_open_ldir, sizeof g_open_ldir, "%s", ldir);
+        Vx *vx = vx_open(voiced, ldir, cdir, err, errlen);
+        if (vx) install_native(vx, eng);
+        return vx;
+    }
     if (strcmp(build, "siri7") == 0) {
         const char *eng = "ios7";
         snprintf(voiced, sizeof voiced, "%s/ios7/voiced", root);
@@ -1776,8 +1825,14 @@ static void *worker(void *arg) {
             vx_set_param(vx, 3, (uint32_t)rate);
             vx_set_param(vx, 2, (uint32_t)volume);
             // iOS 5-7 engines (Vocalizer 5.2.3) understand inline pitch commands
-            char eb[16];
-            engine_build(lang, eb, sizeof eb);
+            char eb[16] = {0};
+            for (int i = 0; i < MAX_ENGINES; i++) {
+                if (s->engines[i].vx == vx && s->engines[i].build[0]) {
+                    snprintf(eb, sizeof eb, "%s", s->engines[i].build);
+                    break;
+                }
+            }
+            if (!eb[0]) engine_build(lang, eb, sizeof eb);
             int percent = strcmp(eb, "ios7") == 0 || strcmp(eb, "ios70") == 0 || strcmp(eb, "ios10") == 0;
             // With a fallback voice, pitch commands split the text so each
             // piece can go to the right engine.

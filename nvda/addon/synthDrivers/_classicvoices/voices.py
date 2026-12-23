@@ -167,6 +167,42 @@ def scan(voices_root, downloads_root, include_hidden=False):
             kind = "compact" if folder.endswith("Compact") else "enhanced"
             out.append(Voice("%s/%s" % (SIRI, folder), "%s (iOS 7 Siri, %s)" % (name, kind),
                              siri_locale(downloads_root, folder)))
+    seen_vcm = set()
+    for base_root in (voices_root, downloads_root):
+        if not base_root:
+            continue
+        vcm_dir = os.path.join(base_root, "vcm")
+        if not os.path.isdir(vcm_dir):
+            continue
+        for folder in sorted(os.listdir(vcm_dir)):
+            if folder.startswith(".") or folder.startswith("common_") or folder in seen_vcm:
+                continue
+            vdir = os.path.join(vcm_dir, folder)
+            hdr = os.path.join(vdir, "broker.hdr")
+            if not os.path.isdir(vdir) or not os.path.isfile(hdr):
+                continue
+            try:
+                with open(os.path.join(vdir, "engine"), encoding="utf-8") as f:
+                    engine = f.read().strip() or "ios5"
+            except OSError:
+                engine = "ios5"
+            if not has_engine(voices_root, engine):
+                continue
+            try:
+                with open(os.path.join(vdir, "displayname"), encoding="utf-8") as f:
+                    name = f.read().strip()
+            except OSError:
+                name = ""
+            if not name:
+                name = broker_voice_name(hdr) or folder
+            lang = _locale_file(vdir)
+            try:
+                with open(os.path.join(vdir, "label"), encoding="utf-8") as f:
+                    label = f.read().strip() or "Symbian VCM"
+            except OSError:
+                label = "Symbian VCM"
+            seen_vcm.add(folder)
+            out.append(Voice("vcm/%s" % folder, "%s (%s)" % (name, label), lang))
     if not include_hidden:
         hidden = hidden_keys(voices_root)
         out = [v for v in out if v.key not in hidden]
