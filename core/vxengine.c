@@ -110,6 +110,7 @@ struct Vx {
     uint32_t fn_resourceload;  // 0: this build's isn't known
     uint32_t fn_stop;          // ve_ttsStop / vauto_ttsStop, 0 if unknown
     const Build *build;
+    int rate_khz;
     uint32_t hspeech, hinst;  // guest addresses of 2-word handles
     uint32_t pcm_buf, pcm_buf_size, mark_buf;
     char dirs[2][1024];
@@ -1519,6 +1520,16 @@ static int vx_start(Vx *vx, const char *voiced_path, const char *lang_dir, const
     s32(&vx->cpu.k, dc + 0x0C, 0xFFFFFFFF);
     s32(&vx->cpu.k, dc + 0x14, 2);
     s32(&vx->cpu.k, dc + 0x18, dirs);
+    vx->rate_khz = vx->build->rate_khz;
+    {
+        char fbuf[32] = {0};
+        if (xml_tag(xml, "frequencyhz", fbuf, sizeof fbuf) == 0) {
+            int fhz = atoi(fbuf);
+            if (fhz == 16000) vx->rate_khz = 16;
+            else if (fhz == 8000) vx->rate_khz = 8;
+            else if (fhz == 22050 || fhz == 22000) vx->rate_khz = 22;
+        }
+    }
     free(broker);
     free(joined);
 
@@ -1546,8 +1557,8 @@ static int vx_start(Vx *vx, const char *voiced_path, const char *lang_dir, const
     rc = cpu_call(&vx->cpu, vx->fn_open, a2, 6, NULL);
     if (rc) { snprintf(vx->err, sizeof vx->err, "ttsOpen failed: %#x", rc); UNGUARD(vx); return -1; }
 
-    // language, voice, 22 kHz, UTF-16 input — same as voiced at 0x65d6
-    uint32_t ids[4] = {7, 8, 1, 12}, nums[4] = {0, 0, (uint32_t)vx->build->rate_khz, 1};
+    // language, voice, sample rate (from broker.hdr <frequencyhz>, else build default), UTF-16 input
+    uint32_t ids[4] = {7, 8, 1, 12}, nums[4] = {0, 0, (uint32_t)vx->rate_khz, 1};
     const char *strs[4] = {vx->language, vx->voice, NULL, NULL};
     rc = (uint32_t)set_params_raw(vx, ids, nums, strs, 4);
     if (rc) { snprintf(vx->err, sizeof vx->err, "ttsSetParamList failed: %#x", rc); UNGUARD(vx); return -1; }
@@ -1719,7 +1730,7 @@ int vx_set_param(Vx *vx, uint32_t id, uint32_t value) {
     return rc;
 }
 
-int vx_sample_rate(Vx *vx) { return vx->build->rate_khz == 16 ? 16000 : 22050; }
+int vx_sample_rate(Vx *vx) { return vx->rate_khz == 16 ? 16000 : (vx->rate_khz == 8 ? 8000 : 22050); }
 const char *vx_build_name(Vx *vx) { return vx->build->name; }
 const char *vx_voice_name(Vx *vx) { return vx->voice; }
 const char *vx_language_name(Vx *vx) { return vx->language; }

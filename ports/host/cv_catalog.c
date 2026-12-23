@@ -28,7 +28,8 @@ static const char *kFemale[] = {
     "satu", "serena", "sin-ji", "tessa", "ting-ting", "veena", "victoria", "yelda", "yuna", "zosia",
     "zuzana", "silvia", "susan", "allison", "ava", "fiona", "kathy", "princess", "vicki", "agnes",
     "sinji", "tingting", "meijia", "yuri", "narisa", "lana", "soledad", "isabela", "sora",
-    "nicky", "martha", "catherine", "marie", "helena", "o-ren", "yu-shu", NULL};
+    "nicky", "martha", "catherine", "marie", "helena", "o-ren", "yu-shu",
+    "sangeeta", "steffi", "ida", "simona", "stine", NULL};
 
 static int is_dir(const char *p) { struct stat st; return stat(p, &st) == 0 && S_ISDIR(st.st_mode); }
 static int is_file(const char *p) { struct stat st; return stat(p, &st) == 0 && S_ISREG(st.st_mode); }
@@ -306,6 +307,56 @@ size_t cv_scan_voices(const char *voices_root, const char *downloads_root, CvVoi
         }
         free_dirs(dirs, nd);
     }
+    // Symbian S60v3 Vocalizer Mobile 5 voices (bet2f16/bet3f16, 16 kHz)
+    {
+        const char *vcm_roots[2] = {voices_root, downloads_root};
+        for (int r = 0; r < 2; r++) {
+            if (!vcm_roots[r] || !*vcm_roots[r]) continue;
+            if (r == 1 && strcmp(vcm_roots[0], vcm_roots[1]) == 0) continue;
+            snprintf(p, sizeof p, "%s/vcm", vcm_roots[r]);
+            char **dirs;
+            size_t nd = list_dirs(p, &dirs);
+            for (size_t i = 0; i < nd; i++) {
+                if (dirs[i][0] == '.' || strncmp(dirs[i], "common_", 7) == 0) continue;
+                char key[160];
+                snprintf(key, sizeof key, "vcm/%s", dirs[i]);
+                int dup = 0;
+                for (size_t j = 0; j < l.n; j++) {
+                    if (strcmp(l.v[j].key, key) == 0) { dup = 1; break; }
+                }
+                if (dup) continue;
+                char hdr[1300], eng[32], loc[32], lbl[64], dname[64], name[64], lc[16];
+                snprintf(hdr, sizeof hdr, "%s/%s/broker.hdr", p, dirs[i]);
+                if (!is_file(hdr)) continue;
+                snprintf(hdr, sizeof hdr, "%s/%s/engine", p, dirs[i]);
+                read_small(hdr, eng, sizeof eng);
+                if (!eng[0]) snprintf(eng, sizeof eng, "ios5");
+                if (!has_engine(voices_root, eng)) continue;
+                snprintf(hdr, sizeof hdr, "%s/%s/broker.hdr", p, dirs[i]);
+                name[0] = 0;
+                lc[0] = 0;
+                broker_info(hdr, name, sizeof name, lc, sizeof lc);
+                snprintf(hdr, sizeof hdr, "%s/%s/displayname", p, dirs[i]);
+                read_small(hdr, dname, sizeof dname);
+                if (dname[0]) snprintf(name, sizeof name, "%s", dname);
+                else if (!name[0]) snprintf(name, sizeof name, "%s", dirs[i]);
+                snprintf(hdr, sizeof hdr, "%s/%s/locale", p, dirs[i]);
+                read_small(hdr, loc, sizeof loc);
+                if (!loc[0]) snprintf(loc, sizeof loc, "%s", langcode_locale(lc));
+                snprintf(hdr, sizeof hdr, "%s/%s/label", p, dirs[i]);
+                read_small(hdr, lbl, sizeof lbl);
+                if (!lbl[0]) snprintf(lbl, sizeof lbl, "Symbian VCM");
+                CvVoice *v = push(&l);
+                snprintf(v->key, sizeof v->key, "%s", key);
+                snprintf(v->name, sizeof v->name, "%s (%s)", name, lbl);
+                snprintf(v->voice, sizeof v->voice, "%s", name);
+                snprintf(v->language, sizeof v->language, "%s", loc);
+                v->quality = 1;
+                v->female = female_name(name);
+            }
+            free_dirs(dirs, nd);
+        }
+    }
     drop_hidden(voices_root, &l);
     *out = l.v;
     return l.n;
@@ -369,7 +420,7 @@ const CvVoice *cv_find_voice(const CvVoice *v, size_t n, const char *name_or_key
 static const CvVoice *g_order_v;
 
 static int release_rank(const char *key) {
-    static const char *order[] = {"ios3", "ios4", "ios5", "ios6", "ios70", "siri7", "mac107", "mac108", "mac109"};
+    static const char *order[] = {"ios3", "ios4", "ios5", "ios6", "ios70", "siri7", "mac107", "mac108", "mac109", "vcm"};
     size_t bl = strcspn(key, "/");
     if (bl && key[bl - 1] == 'e' && !strncmp(key, "ios", 3)) bl--;  // "ios6e": the iOS 6 release
     for (size_t i = 0; i < sizeof order / sizeof order[0]; i++)
